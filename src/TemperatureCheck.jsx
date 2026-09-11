@@ -1,0 +1,211 @@
+// Registro temperature — vista da tablet per il controllo giornaliero.
+//
+// Comportamento "fuori range" concordato: il valore non viene MAI rifiutato.
+// Se cade fuori dal range dell'apparecchio, il modulo chiede una nota di
+// azione correttiva prima di poter salvare (blocco soft): una volta
+// inserita, il valore fuori range e la nota vengono salvati insieme, non
+// uno al posto dell'altro. Il registro serve a intercettare i problemi, non
+// a nasconderli.
+import React, { useState, useEffect, useMemo } from "react";
+import { AlertTriangle, Check, Thermometer } from "lucide-react";
+import {
+  TopBar, TextInput, TextArea, PrimaryButton, EmptyState,
+  formatTime, formatTemperature, TYPE, SPACE,
+} from "./shared";
+import { useStaffSession } from "./staff-shared";
+import { subscribeZones } from "./zones";
+import { subscribeEquipment, activeEquipment, equipmentByZone, isOutOfRange } from "./equipment";
+import { subscribeTodayLogs, recordTemperatureLog, TIME_SLOTS, startOfDay } from "./temperatureLogs";
+
+// Suggerisce la fascia oraria più probabile in base all'ora corrente,
+// senza impedire all'operatore di sceglierne un'altra (es. un controllo
+// fatto in ritardo): 11:00 e 17:00 sono soglie ragionevoli per un servizio
+// pranzo/cena tipico, non un vincolo rigido sull'orario reale del locale.
+function suggestedSlot() {
+  const hour = new Date().getHours();
+  if (hour < 11) return "apertura";
+  if (hour < 17) return "meta-giornata";
+  return "chiusura";
+}
+
+function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, userName }) {
+  const [value, setValue] = useState("");
+  const [note, setNote] = useState("");
+  const [saving, setSaving] = useState(false);
+
+  const slotLogs = todayLogsForEquipment.filter((l) => l.slot === slot);
+  const numericValue = parseFloat(String(value).replace(",", "."));
+  const hasValue = value.trim() !== "" && Number.isFinite(numericValue);
+  const wouldBeOutOfRange = hasValue && isOutOfRange(numericValue, equipment);
+  const canSave = hasValue && (!wouldBeOutOfRange || note.trim().length > 0);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    if (!canSave) return;
+    setSaving(true);
+    try {
+      await recordTemperatureLog({
+        equipmentId: equipment.id,
+        zoneId: equipment.zoneId,
+        value: numericValue,
+        slot,
+        outOfRange: wouldBeOutOfRange,
+        correctiveNote: note,
+        userId,
+        userName,
+      });
+      setValue("");
+      setNote("");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <div className="hc-card hc-fade-in" style={{ padding: SPACE.lg, marginBottom: SPACE.md }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", marginBottom: SPACE.sm }}>
+        <span style={{ fontWeight: 700, fontSize: TYPE.body }}>{equipment.name}</span>
+        <span style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>{equipment.tMin}° / {equipment.tMax}°C</span>
+      </div>
+
+      {slotLogs.length > 0 && (
+        <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: SPACE.md }}>
+          {slotLogs.map((log) => (
+            <div key={log.id} style={{ display: "flex", alignItems: "flex-start", gap: SPACE.xs, fontSize: TYPE.small, color: log.outOfRange ? "var(--danger)" : "var(--ink-soft)" }}>
+              {log.outOfRange ? <AlertTriangle size={13} style={{ marginTop: 2, flexShrink: 0 }} /> : <Check size={13} style={{ marginTop: 2, flexShrink: 0 }} />}
+              <span>
+                {formatTemperature(log.value)} · {formatTime(log.createdAt)} · {log.userName}
+                {log.correctiveNote && <span style={{ fontStyle: "italic" }}> · Nota: {log.correctiveNote}</span>}
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
+
+      <form onSubmit={submit} style={{ display: "flex", gap: SPACE.sm, alignItems: "center", flexWrap: "wrap" }}>
+        <TextInput
+          inputMode="decimal"
+          placeholder="°C"
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          style={{ flex: "0 1 120px" }}
+        />
+        <PrimaryButton type="submit" disabled={!canSave || saving}>
+          <Thermometer size={15} /> Registra
+        </PrimaryButton>
+      </form>
+
+      {wouldBeOutOfRange && (
+        <div style={{ marginTop: SPACE.sm }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "center", color: "var(--danger)", fontSize: TYPE.small, marginBottom: 6 }}>
+            <AlertTriangle size={14} /> Valore fuori range: descrivi l'azione correttiva per registrarlo.
+          </div>
+          <TextArea
+            rows={2}
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Es. Prodotto spostato in cella di riserva, tecnico avvisato"
+            style={{ width: "100%" }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default function TemperatureCheck({ onBack }) {
+  const session = useStaffSession();
+  const [zones, setZones] = useState([]);
+  const [equipmentList, setEquipmentList] = useState([]);
+  const [todayLogs, setTodayLogs] = useState([]);
+  const [selectedZoneId, setSelectedZoneId] = useState(null);
+  const [slot, setSlot] = useState(suggestedSlot);
+
+  useEffect(() => subscribeZones(setZones, (err) => console.error("[temperature] Errore lettura zone:", err)), []);
+  useEffect(() => subscribeEquipment(setEquipmentList, (err) => console.error("[temperature] Errore lettura apparecchiature:", err)), []);
+  useEffect(() => subscribeTodayLogs(startOfDay(new Date()), setTodayLogs, (err) => console.error("[temperature] Errore lettura registro:", err)), []);
+
+  useEffect(() => {
+    if (!selectedZoneId && zones.length > 0) setSelectedZoneId(zones[0].id);
+  }, [zones, selectedZoneId]);
+
+  const equipmentInZone = useMemo(
+    () => activeEquipment(equipmentByZone(equipmentList, selectedZoneId)),
+    [equipmentList, selectedZoneId]
+  );
+
+  const logsByEquipment = useMemo(() => {
+    const map = new Map();
+    for (const log of todayLogs) {
+      if (!map.has(log.equipmentId)) map.set(log.equipmentId, []);
+      map.get(log.equipmentId).push(log);
+    }
+    return map;
+  }, [todayLogs]);
+
+  if (session.status !== "ready") return null; // gated upstream by StaffHome
+
+  return (
+    <div className="hc-root">
+      <TopBar title="Registro temperature" onBack={onBack} />
+      <div style={{ maxWidth: 640, margin: "0 auto", padding: SPACE.lg }}>
+        {zones.length === 0 ? (
+          <EmptyState title="Nessuna zona configurata" message="Chiedi all'amministratore di creare le zone e gli apparecchi in Anagrafica." />
+        ) : (
+          <>
+            <div style={{ display: "flex", gap: SPACE.xs, overflowX: "auto", marginBottom: SPACE.md, paddingBottom: 2 }}>
+              {zones.map((z) => (
+                <button
+                  key={z.id}
+                  onClick={() => setSelectedZoneId(z.id)}
+                  className="hc-btn"
+                  style={{
+                    flexShrink: 0, padding: "8px 14px", borderRadius: 20, fontSize: TYPE.small, fontWeight: 600, cursor: "pointer",
+                    border: `1px solid ${z.id === selectedZoneId ? "var(--primary)" : "var(--line)"}`,
+                    background: z.id === selectedZoneId ? "var(--primary)" : "var(--card)",
+                    color: z.id === selectedZoneId ? "var(--primary-ink)" : "var(--ink)",
+                  }}
+                >
+                  {z.name}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ display: "flex", gap: SPACE.xs, marginBottom: SPACE.lg }}>
+              {TIME_SLOTS.map((s) => (
+                <button
+                  key={s.id}
+                  onClick={() => setSlot(s.id)}
+                  className="hc-btn"
+                  style={{
+                    flex: 1, padding: "8px 10px", borderRadius: 6, fontSize: TYPE.small, fontWeight: 600, cursor: "pointer",
+                    border: `1px solid ${s.id === slot ? "var(--accent)" : "var(--line)"}`,
+                    background: s.id === slot ? "var(--bg-alt)" : "var(--card)",
+                    color: "var(--ink)",
+                  }}
+                >
+                  {s.label}
+                </button>
+              ))}
+            </div>
+
+            {equipmentInZone.length === 0 ? (
+              <EmptyState title="Nessun apparecchio in questa zona" message="Aggiungilo in Anagrafica per poterlo controllare qui." />
+            ) : (
+              equipmentInZone.map((equipment) => (
+                <TemperatureEntryCard
+                  key={equipment.id}
+                  equipment={equipment}
+                  slot={slot}
+                  todayLogsForEquipment={logsByEquipment.get(equipment.id) || []}
+                  userId={session.user.uid}
+                  userName={session.name}
+                />
+              ))
+            )}
+          </>
+        )}
+      </div>
+    </div>
+  );
+}

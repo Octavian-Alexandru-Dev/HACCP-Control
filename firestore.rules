@@ -1,0 +1,49 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Stesso confine di fiducia del progetto del menù digitale: gli account
+    // (admin/operatore) sono creati a mano da chi amministra il locale, non
+    // con autoregistrazione pubblica — chiunque sia autenticato è personale
+    // fidato, quindi non serve una gerarchia di permessi più fine qui. La
+    // distinzione admin/operatore (es. chi può modificare l'anagrafica) è
+    // imposta dall'interfaccia, non da queste regole.
+    match /staff/{uid} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Zone (Cucina, Bar, Pizzeria, Magazzino, ...), configurabili dall'admin.
+    match /zones/{zoneId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Anagrafica frigoriferi/celle, con range di tolleranza per apparecchio.
+    match /equipment/{equipmentId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Registro temperature. Nessuna voce viene mai rifiutata (anche fuori
+    // range): il registro esiste apposta per intercettare i problemi, non
+    // per nasconderli — vedi src/temperatureLogs.js.
+    match /temperatureLogs/{logId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Definizioni delle mansioni di pulizia (prodotto, tempo di posa, DPI).
+    match /cleaningTasks/{taskId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Esecuzioni delle pulizie: solo un registro neutro di cosa è stato
+    // fatto, mai un contatore di mansioni saltate — vedi src/cleaningLogs.js.
+    match /cleaningLogs/{logId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Tutto il resto è bloccato per sicurezza.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

@@ -1,0 +1,29 @@
+# Firebase Local Emulator Suite (Auth + Firestore) in a container, so the
+# only prerequisite to run the app or the E2E suite locally is Docker — no
+# real Firebase project, credentials, or globally-installed firebase-tools.
+# Needs a JRE 21+ (firebase-tools no longer supports older Java), which
+# Debian bookworm doesn't ship by default — start from Temurin 21 and add
+# Node.js on top instead.
+FROM eclipse-temurin:21-jre-jammy
+
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends curl ca-certificates gnupg \
+    && curl -fsSL https://deb.nodesource.com/setup_20.x | bash - \
+    && apt-get install -y --no-install-recommends nodejs \
+    && rm -rf /var/lib/apt/lists/* \
+    && npm install -g firebase-tools
+
+WORKDIR /app
+COPY firebase.json firestore.rules .firebaserc ./
+# Snapshot dell'emulatore (anagrafica demo + account già pronti) — vedi
+# docs/seed-data.md per come rigenerarlo con `npm run seed:export`. Se la
+# cartella non contiene ancora uno snapshot valido (repo appena creata, prima
+# generazione non ancora eseguita), l'emulatore parte comunque vuoto invece
+# di fallire l'avvio: `npm run seed:emulator` (chiamato automaticamente da
+# test:e2e/dev:local, vedi package.json) resta comunque la rete di sicurezza
+# che popola i dati ad ogni esecuzione.
+COPY seed-data ./seed-data
+
+EXPOSE 8080 9099 4000
+
+CMD ["sh", "-c", "if [ -f /app/seed-data/firebase-export-metadata.json ]; then firebase emulators:start --project demo-haccp-test --import=/app/seed-data; else firebase emulators:start --project demo-haccp-test; fi"]

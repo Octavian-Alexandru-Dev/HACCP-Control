@@ -1,0 +1,92 @@
+// Firestore helpers for temperature readings.
+//
+// `source` is always "manual" today (Fase 1, manual entry only), but it's
+// already part of the schema and every reading carries it: when the
+// probe/gateway integration (Fase 2, see ROADMAP.md) starts writing
+// readings automatically, it writes "sensor" into the same collection with
+// the same shape, and nothing downstream (reports, out-of-range detection)
+// needs to change or migrate old data.
+//
+// Out-of-range readings are never rejected. The check view only requires a
+// `correctiveNote` before it lets the operator close the form (soft block,
+// see TemperatureCheck.jsx) — the value itself is always saved, because the
+// register's whole purpose is to catch equipment problems, and a hidden
+// reading is a hidden problem.
+import {
+  collection, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
+} from "firebase/firestore";
+import { db } from "./firebase-db";
+
+export const TEMPERATURE_LOGS_COLLECTION = "temperatureLogs";
+
+export const TIME_SLOTS = [
+  { id: "apertura", label: "Apertura" },
+  { id: "meta-giornata", label: "Metà giornata" },
+  { id: "chiusura", label: "Chiusura" },
+];
+
+export function temperatureLogsRef() {
+  return collection(db, TEMPERATURE_LOGS_COLLECTION);
+}
+
+// All of today's readings (every piece of equipment), newest first — one
+// listener for the whole check view, which then groups them by
+// equipmentId/slot client-side. A day's worth of readings across a
+// restaurant's fridges is a handful of documents, so a single subscription
+// is both simpler and cheaper than one listener per equipment card.
+export function subscribeTodayLogs(dayStart, onChange, onError) {
+  const q = query(
+    temperatureLogsRef(),
+    where("createdAt", ">=", Timestamp.fromDate(dayStart)),
+    orderBy("createdAt", "desc")
+  );
+  return onSnapshot(q, (snap) => {
+    onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  }, onError);
+}
+
+// Readings in an arbitrary date range, optionally narrowed to one zone
+// and/or one piece of equipment — feeds the flexible PDF export
+// (Report.jsx). No upper bound on the range on purpose: an ASL inspection
+// can ask for any period. equipmentId narrows further than zoneId when both
+// are given (an equipment always belongs to exactly one zone).
+export async function fetchLogsInRange({ from, to, zoneId, equipmentId }) {
+  const clauses = [
+    where("createdAt", ">=", Timestamp.fromDate(from)),
+    where("createdAt", "<=", Timestamp.fromDate(to)),
+  ];
+  if (equipmentId) clauses.push(where("equipmentId", "==", equipmentId));
+  else if (zoneId) clauses.push(where("zoneId", "==", zoneId));
+  const q = query(temperatureLogsRef(), ...clauses, orderBy("createdAt", "asc"), limit(5000));
+  const snap = await getDocs(q);
+  return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+export async function recordTemperatureLog({
+  equipmentId, zoneId, value, slot, outOfRange, correctiveNote, userId, userName,
+}) {
+  return addDoc(temperatureLogsRef(), {
+    equipmentId,
+    zoneId,
+    value,
+    slot,
+    source: "manual",
+    outOfRange,
+    correctiveNote: outOfRange ? correctiveNote.trim() : null,
+    userId,
+    userName,
+    createdAt: serverTimestamp(),
+  });
+}
+
+export function startOfDay(date) {
+  const d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+export function endOfDay(date) {
+  const d = new Date(date);
+  d.setHours(23, 59, 59, 999);
+  return d;
+}

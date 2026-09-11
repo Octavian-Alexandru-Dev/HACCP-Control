@@ -1,0 +1,110 @@
+# Testing
+
+Questo progetto usa Playwright per test di contratto end-to-end, eseguiti
+contro un **emulatore Firebase locale** (Auth + Firestore, containerizzato —
+vedi `docker-compose.emulator.yml`), mai contro un progetto reale. I test
+vivono in `tests/*.spec.js`, JavaScript semplice (il progetto non usa
+TypeScript).
+
+Dopo aver implementato o modificato una feature UI (`TemperatureCheck.jsx`,
+`CleaningPlan.jsx`, `Admin.jsx`, `Report.jsx`, `PrintReport.jsx`,
+`Profile.jsx`, `shared.jsx`, `staff-shared.jsx`, `App.jsx`), verifica tu
+stesso prima di considerare il lavoro concluso:
+
+```
+npm run test:e2e       # headless — si avvia/semina/spegne l'emulatore da solo
+npm run test:e2e:ui    # modalità UI interattiva, utile mentre si itera
+```
+
+Richiede Docker in esecuzione (CLI `docker` disponibile).
+`playwright.config.js`'s `globalSetup`/`globalTeardown` avviano il container
+dell'emulatore, lo seminano con dati demo (`scripts/seed-emulator.js`) e
+avviano `npm run dev` contro di esso (`webServer` con
+`VITE_USE_FIREBASE_EMULATOR=true`) — nessun `.env` o credenziale Firebase
+reale necessari per eseguire la suite.
+
+Per lo sviluppo manuale in locale contro lo stesso emulatore, usa
+`npm run dev:local` invece di `npm run dev`.
+
+Note:
+- `tests/auth-login.spec.js` / `tests/admin-anagrafica.spec.js` /
+  `tests/temperature-check.spec.js` / `tests/cleaning-plan.spec.js` /
+  `tests/report-export.spec.js` coprono login/gating, CRUD anagrafica, il
+  flusso di registrazione temperature (in range e fuori range con nota
+  correttiva obbligatoria), l'assistente pulizie (incluso il vincolo
+  esplicito di non segnalare mai mansioni "in ritardo") e l'esportazione
+  report. Le asserzioni preferiscono struttura/ruolo/testo a contenuti
+  hardcoded dove possibile.
+- `tests/firestore-cleanup.js` elimina zone/apparecchiature/mansioni create
+  durante i test tra un test e l'altro nello stesso run (isolamento in
+  parallelo, `fullyParallel: true`); l'intero emulatore viene comunque
+  distrutto a fine run.
+- Alla prima generazione di questo repo, la suite è stata scritta e
+  verificata con `npm run lint` + `npm run build` (entrambi puliti), ma
+  **non è stata eseguita** con `npm run test:e2e`: l'ambiente in cui è stata
+  creata non aveva un demone Docker attivo. Eseguila alla prima occasione
+  reale prima di fare affidamento sui contract test.
+- Quando aggiungi una nuova feature UI, aggiungi o estendi uno spec in
+  `tests/` accanto ad essa.
+
+# Contract testing E2E — regola obbligatoria
+
+> 1. Prima di considerare completata qualsiasi implementazione che tocchi
+>    l'interfaccia utente, esegui l'intera suite di test E2E Playwright — o
+>    quantomeno i test relativi alle funzionalità toccate, se la suite è
+>    molto ampia e serve un'esecuzione mirata per motivi di tempo. In tal
+>    caso specifica quali test sono stati eseguiti e perché non l'intera
+>    suite.
+> 2. Se un test fallisce dopo una modifica:
+>    - **(a)** Analizza se il fallimento è dovuto a un cambiamento
+>      intenzionale dell'interfaccia/comportamento (la modifica richiesta ha
+>      legittimamente cambiato il contratto). In questo caso aggiorna il
+>      test, spiegando esplicitamente cosa è cambiato e perché, mostrando il
+>      diff minimo necessario.
+>    - **(b)** Se invece il fallimento rivela una regressione o un bug
+>      introdotto dall'implementazione appena fatta, **non modificare il
+>      test per farlo passare**. Segnala il problema, fermati e chiedi
+>      conferma su come procedere prima di continuare.
+>    - **(c)** In caso di dubbio tra (a) e (b), tratta il fallimento come
+>      potenziale bug (opzione b) finché non c'è conferma esplicita che si
+>      tratti di un cambiamento intenzionale.
+> 3. Ogni nuova funzionalità o interazione UI aggiunta deve essere
+>    accompagnata da almeno un test E2E corrispondente prima di considerare
+>    la feature completa. Nessuna funzionalità va considerata "fatta" senza
+>    il relativo contract test.
+> 4. Non eliminare o disabilitare test esistenti senza segnalarlo
+>    esplicitamente e motivarlo (es. funzionalità rimossa — non "test che
+>    dava fastidio").
+> 5. Mantieni la matrice di copertura aggiornata: se una modifica introduce
+>    nuovi stati o interazioni, aggiorna la checklist di copertura, non solo
+>    il codice dei test.
+
+# Deploy — firestore.rules e firestore.indexes.json
+
+A differenza del progetto gemello (menù digitale), **questo repo non ha
+ancora una pipeline CI/CD**: nessun deploy automatico su push a `main`. Il
+primo deploy (e ogni deploy successivo) va fatto a mano con Firebase CLI
+autenticato — vedi README.md → "Deploy".
+
+Se in futuro viene aggiunta una GitHub Action che deploya `hosting`, **non
+basta** che deployi anche `firestore:rules`: alcune query di questo
+progetto (`fetchLogsInRange`/`fetchCleaningLogsInRange` in
+`src/temperatureLogs.js`/`src/cleaningLogs.js`, usate dall'esportazione
+report) filtrano per `zoneId`/`equipmentId` insieme a un range su
+`createdAt`, il che richiede un indice composito — vedi
+`firestore.indexes.json`. Una rule non deployata fallisce in modo silenzioso
+con `permission-denied`; un indice mancante fallisce altrettanto
+silenziosamente con un errore di query che arriva solo quando qualcuno prova
+davvero a generare un report con un filtro per zona o apparecchio — mai
+nell'emulatore, che costruisce gli indici al volo. Qualunque automazione di
+deploy va aggiornata per includere **entrambi**:
+`firebase deploy --only firestore:rules,firestore:indexes,hosting`.
+
+# Working directory
+
+Questo repo può essere aperto in più sessioni Claude Code contemporaneamente
+(anche insieme al progetto gemello menu-masseria, che condivide pattern
+architetturali ma non stato). Prima di eliminare o ripristinare file che
+sembrano scaffolding non familiare (specialmente non tracciati), controlla
+`git log`/l'attività recente o chiedi — potrebbe essere lavoro in corso di
+una sessione parallela.
