@@ -66,6 +66,7 @@ function CleaningTaskCard({ task, logsForTask, userId, userName }) {
           {logsForTask.map((log) => (
             <div key={log.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.tiny, color: "var(--ink-soft)" }}>
               <Check size={11} color="var(--accent)" /> {formatTime(log.createdAt)} · {log.userName}
+              {log.source === "demo" && <span style={{ opacity: 0.7 }}> · demo</span>}
             </div>
           ))}
         </div>

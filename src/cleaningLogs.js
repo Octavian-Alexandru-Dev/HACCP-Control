@@ -3,6 +3,11 @@
 // or "overdue" task anywhere in this module: the plan is meant to help
 // operators log quickly, not to police them (see CleaningPlan.jsx). Absence
 // of a log is just absence of a log, never flagged.
+//
+// A completion recorded here normally has no `source` field at all. The
+// one exception is demoData.js (DemoData.jsx, admin-only), which writes
+// `source: "demo"` on the fictitious completions it generates, so they stay
+// distinguishable from real work and excluded from the ASL PDF export.
 import {
   collection, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
 } from "firebase/firestore";

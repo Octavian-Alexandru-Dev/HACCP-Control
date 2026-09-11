@@ -36,3 +36,11 @@ async function deleteWhere(collectionName, field, value) {
 export const deleteTestZoneByName = (name) => deleteWhere("zones", "name", name);
 export const deleteTestEquipmentByName = (name) => deleteWhere("equipment", "name", name);
 export const deleteTestCleaningTaskByName = (name) => deleteWhere("cleaningTasks", "name", name);
+
+// Filet net per demo-data.spec.js: il test elimina già i dati demo che
+// genera tramite il pulsante in UI, ma se fallisce prima di arrivarci
+// questo cleanup evita di lasciare voci `source: "demo"` residue tra un run
+// e l'altro. Nessun'altra spec scrive mai `source: "demo"`, quindi filtrare
+// per source (senza vincolare a un RUN_ID) è sicuro anche in parallelo.
+export const deleteDemoTemperatureLogs = () => deleteWhere("temperatureLogs", "source", "demo");
+export const deleteDemoCleaningLogs = () => deleteWhere("cleaningLogs", "source", "demo");

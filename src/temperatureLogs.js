@@ -1,11 +1,13 @@
 // Firestore helpers for temperature readings.
 //
-// `source` is always "manual" today (Fase 1, manual entry only), but it's
-// already part of the schema and every reading carries it: when the
-// probe/gateway integration (Fase 2, see ROADMAP.md) starts writing
-// readings automatically, it writes "sensor" into the same collection with
-// the same shape, and nothing downstream (reports, out-of-range detection)
-// needs to change or migrate old data.
+// `source` is "manual" for every reading an operator enters here (Fase 1).
+// It's already part of the schema so when the probe/gateway integration
+// (Fase 2, see ROADMAP.md) starts writing readings automatically, it writes
+// "sensor" into the same collection with the same shape, and nothing
+// downstream (reports, out-of-range detection) needs to change or migrate
+// old data. A third value, "demo", is written only by demoData.js
+// (DemoData.jsx, admin-only): fabricated readings for populating the app
+// quickly, always excluded from the ASL PDF export (see Report.jsx).
 //
 // Out-of-range readings are never rejected. The check view only requires a
 // `correctiveNote` before it lets the operator close the form (soft block,

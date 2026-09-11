@@ -73,10 +73,15 @@ export default function Report({ onBack }) {
       const zoneFilter = zoneId === "all" ? undefined : zoneId;
       const equipmentFilter = equipmentId === "all" ? undefined : equipmentId;
 
-      const [temperatureLogs, cleaningLogs] = await Promise.all([
+      const [temperatureLogsRaw, cleaningLogsRaw] = await Promise.all([
         includeTemperature ? fetchLogsInRange({ from: fromDate, to: toDate, zoneId: zoneFilter, equipmentId: equipmentFilter }) : [],
         includeCleaning ? fetchCleaningLogsInRange({ from: fromDate, to: toDate, zoneId: zoneFilter }) : [],
       ]);
+      // Mai dati fittizi (source: "demo", vedi demoData.js) in un documento
+      // pensato per un'ispezione ASL, anche se generati nello stesso
+      // intervallo di date richiesto qui.
+      const temperatureLogs = temperatureLogsRaw.filter((l) => l.source !== "demo");
+      const cleaningLogs = cleaningLogsRaw.filter((l) => l.source !== "demo");
 
       const allUserIds = [...temperatureLogs, ...cleaningLogs].map((l) => l.userId).filter(Boolean);
       const signatures = await fetchSignatures(allUserIds);

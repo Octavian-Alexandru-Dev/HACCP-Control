@@ -28,6 +28,11 @@ emulatore Docker per test/sviluppo locale), ma **progetto Firebase separato**
 - **Funzionamento offline**: cache locale persistente di Firestore — una
   rilevazione fatta con la connessione instabile in cucina non va persa, si
   sincronizza da sola al ritorno della rete.
+- **Dati demo (solo admin)**: genera in un tap letture di temperatura e
+  completamenti pulizia fittizi ma plausibili, per popolare rapidamente
+  l'app durante demo/sviluppo/test. Le voci restano marcate come demo,
+  sono escluse dall'esportazione PDF per le ispezioni ASL e si possono
+  rimuovere in blocco dalla stessa schermata.
 
 ## Infrastruttura
 

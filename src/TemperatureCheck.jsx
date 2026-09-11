@@ -75,6 +75,7 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
               {log.outOfRange ? <AlertTriangle size={13} style={{ marginTop: 2, flexShrink: 0 }} /> : <Check size={13} style={{ marginTop: 2, flexShrink: 0 }} />}
               <span>
                 {formatTemperature(log.value)} · {formatTime(log.createdAt)} · {log.userName}
+                {log.source === "demo" && <span style={{ opacity: 0.7 }}> · demo</span>}
                 {log.correctiveNote && <span style={{ fontStyle: "italic" }}> · Nota: {log.correctiveNote}</span>}
               </span>
             </div>

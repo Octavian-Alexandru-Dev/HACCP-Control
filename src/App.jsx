@@ -3,7 +3,7 @@
 // menu project) — session gating lives at the top instead of splitting a
 // light public bundle from a heavy staff one.
 import React, { Suspense, lazy } from "react";
-import { ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, LogOut } from "lucide-react";
+import { ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, LogOut, Sparkles } from "lucide-react";
 import {
   Logo, TYPE, useUrlState, FALLBACK_STYLE,
 } from "./shared";
@@ -15,6 +15,7 @@ const TemperatureCheck = lazy(() => import("./TemperatureCheck"));
 const CleaningPlan = lazy(() => import("./CleaningPlan"));
 const Admin = lazy(() => import("./Admin"));
 const Report = lazy(() => import("./Report"));
+const DemoData = lazy(() => import("./DemoData"));
 const Profile = lazy(() => import("./Profile"));
 const PrintReport = lazy(() => import("./PrintReport"));
 
@@ -67,6 +68,7 @@ function AppShell() {
     canOperate && { key: "pulizie", label: "Piano di pulizia", icon: SprayCan },
     canAdmin && { key: "anagrafica", label: "Anagrafica", icon: ShieldCheck },
     canAdmin && { key: "report", label: "Esporta report", icon: FileDown },
+    canAdmin && { key: "demo", label: "Dati demo", icon: Sparkles },
     session.status === "ready" && { key: "profilo", label: "Profilo", icon: UserCircle },
   ].filter(Boolean);
 
@@ -101,6 +103,7 @@ function AppShell() {
           case "pulizie": return canOperate ? <CleaningPlan onBack={onBack} /> : <Dashboard session={session} options={options} onChoose={setArea} />;
           case "anagrafica": return canAdmin ? <Admin onBack={onBack} /> : <Dashboard session={session} options={options} onChoose={setArea} />;
           case "report": return canAdmin ? <Report onBack={onBack} /> : <Dashboard session={session} options={options} onChoose={setArea} />;
+          case "demo": return canAdmin ? <DemoData onBack={onBack} /> : <Dashboard session={session} options={options} onChoose={setArea} />;
           case "profilo": return <Profile onBack={onBack} />;
           default: return <Dashboard session={session} options={options} onChoose={setArea} />;
         }
