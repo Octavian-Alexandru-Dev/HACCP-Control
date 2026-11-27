@@ -272,17 +272,49 @@ Ogni fornitura **accettata** (anche con riserva) crea automaticamente un
 quantità. La merce **respinta** resta solo nel registro, con il motivo, e
 non entra mai in magazzino.
 
+### Articoli di magazzino (predisposizione del Magazzino)
+
+Anagrafica di ciò che entra in cucina, base del futuro modulo Magazzino
+(giacenze, movimenti e inventario arriveranno sopra questa stessa
+anagrafica: vedi [`docs/brainstorming-magazzino-assistente.md`](docs/brainstorming-magazzino-assistente.md)).
+
+- **Articolo**: nome, categoria, unità di misura (kg, g, l, ml, pz),
+  prezzo per unità, fornitore abituale, **allergeni contenuti** (i 14 del
+  Reg. UE 1169/2011). Ricerca istantanea; validazione di nome e prezzo.
+- **Lotti collegati all'articolo**: in Accettazione merce il campo
+  Prodotto suggerisce gli articoli. Il lotto creato porta `productId` e il
+  prezzo d'acquisto (quello della consegna, se indicato, altrimenti quello
+  dell'articolo). Il dettaglio lotto mostra "Articolo di magazzino: …"
+  oppure "non collegato".
+- **"Ingredienti solo da magazzino"** (interruttore in Articoli):
+  - **spento**, nel periodo transitorio: un ingrediente o una merce si
+    può ancora scrivere a mano e viene segnalato come "non collegato";
+  - **acceso**: ricette e accettazione accettano solo articoli in elenco,
+    così allergeni, food cost e tracciabilità sono sempre completi.
+
 ### Ricette, produzioni ed etichette
 
-- **Ricette** (admin): ingredienti, i **14 allergeni** dell'Allegato II del
-  Reg. UE 1169/2011, durata in giorni e modalità di conservazione.
-- **Produzioni**: si sceglie la ricetta e per ogni ingrediente l'app
-  propone i lotti disponibili con quel nome, **preselezionando quello più
-  vicino alla scadenza (FEFO)**. Con un tap:
-  1. registra la produzione con i lotti usati;
-  2. crea il **lotto del prodotto finito** (`P-AAAAMMGG-XXXX`) con
-     scadenza = oggi + durata della ricetta;
-  3. propone **"Stampa etichetta"**.
+- **Ricette** (admin):
+  - **ingredienti a righe**: articolo di magazzino (oppure "scritto a mano",
+    solo nel periodo transitorio), dose e unità;
+  - **resa in porzioni**, durata, conservazione.
+- **Allergeni ereditati**: quelli degli articoli usati sono calcolati e
+  non si possono togliere ("dal magazzino"). A mano si aggiungono solo
+  quelli degli ingredienti non collegati. Se cambia un articolo, la
+  ricetta si aggiorna da sola.
+- **Food cost**: dose × prezzo dell'articolo, convertendo g↔kg e ml↔l,
+  per ricetta e per porzione. Se manca un collegamento, una dose o un
+  prezzo è dichiarato "parziale", con l'elenco di cosa manca.
+- **Produzioni**: si scelgono la ricetta e le **porzioni prodotte**.
+  - Le dosi vengono riportate alle porzioni (es. 20 porzioni di un ragù
+    da 10 → carne 2 kg).
+  - Per ogni ingrediente sono proposti i lotti **dello stesso articolo**,
+    preselezionando quello che scade prima (FEFO), anche se i lotti
+    arrivano dopo la scelta della ricetta. Una scelta fatta a mano non
+    viene sovrascritta.
+  - Un tap registra la produzione con dosi, lotti, allergeni e food cost,
+    crea il lotto del prodotto finito (`P-AAAAMMGG-XXXX`, scadenza = oggi
+    + durata) e propone **"Stampa etichetta"**.
 - **Etichetta** (100×70 mm, adatta alle etichettatrici termiche, si stampa
   anche su A4): nome, lotto, data e ora di produzione, operatore,
   quantità, ingredienti, **allergeni in maiuscolo grassetto**,
@@ -487,8 +519,10 @@ Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
 | `registerEntries` | `registerType` (id in `registers.js`, oppure `produzione`), `values` (campi del modulo), `nonConforming`, `reasons[]`, `correctiveNote`, `lotId`, `source`, `userId`, `userName`, `createdAt`; per le non conformità anche `closedBy`, `closedAt` |
 | `suppliers` | `name`, `vat`, `phone`, `email`, `products`, `active` |
 | `lots` | `origin` (`ingresso` / `produzione`), `code`, `product`, `supplierId`, `recipeId`, `expiry` (`AAAA-MM-GG`), `quantity`, `status` (`disponibile` / `esaurito` / `smaltito`), `ingredientLotIds[]`, `ingredients[]`, `allergens[]`, `storage`, `registerEntryId`, `userName`, `createdAt` |
-| `recipes` | `name`, `ingredients[]`, `allergens[]`, `shelfLifeDays`, `storage` |
+| `products` | `name`, `category`, `baseUnit`, `unitCost` (€/unità), `supplierId`, `allergens[]`, `active` |
+| `recipes` | `name`, `ingredients[]` (`{ productId, name, qty, unit }`; le ricette precedenti con `string[]` restano leggibili), `allergens[]` (solo quelli aggiunti a mano), `portions`, `shelfLifeDays`, `storage` |
 | `settings/modules` | `{ <registroId>: boolean }` |
+| `settings/inventory` | `strictIngredients` (ingredienti solo da magazzino) |
 | `settings/plan` | `plan` (il JSON importato), `maps` (id del piano → id dei documenti per zone, apparecchi, mansioni, fornitori), `importedAt`, `importedBy`, `fileName` |
 
 Zone, apparecchi, mansioni e fornitori creati dal piano portano `planId`.
@@ -569,12 +603,14 @@ Per collegarsi a un progetto Firebase reale: copia `.env.example` in
 
 ## Test
 
-36 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
+39 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
 progetto reale. Ogni funzionalità e ogni correzione arriva con il suo test
 di contratto:
 
 | Spec | Copre |
 |---|---|
+| `magazzino` | articolo (validazione, prezzo, allergeni, modifica); accettazione merce → lotto collegato all'articolo con prezzo; food cost del ragù (1,28 € a porzione); produzione da 20 porzioni con dosi raddoppiate, lotto FEFO dell'articolo preselezionato anche se i lotti arrivano dopo, food cost 25,60 € registrato |
+| `magazzino-rigoroso` (progetto `piano`, da solo) | con "Ingredienti solo da magazzino" acceso: niente ingrediente "scritto a mano", merce fuori anagrafica rifiutata, nessuna voce scritta |
 | `home-nav` | Home con la situazione per area (lettura appena fatta, lotti in scadenza, registri); barra laterale fissa con voce attiva; "Apri" di un'area; personalizzazione del menù (nascondi, sposta, persistenza dopo ricaricamento, ripristina); Home su telefono |
 | `dashboard` | controlli di base, indicatori, gruppi per momento, nessun linguaggio punitivo, scadenze, azioni rapide, navigazione; telefono senza scorrimento laterale e righe ≥ 48px |
 | `piano-haccp` (progetto Playwright separato, gira da solo dopo gli altri) | file non valido → errori e nulla importato; importazione → anagrafiche create → intestazione e calendario in dashboard → controllo del manuale con istruzioni e CCP → regola di non conformità del registro personalizzato → "Fatto" → limiti del manuale applicati → Piano HACCP consultabile → rimozione |
@@ -586,7 +622,7 @@ di contratto:
 | `cleaning-plan` | prodotto/posa/DPI, "Fatto", nessun linguaggio di ritardo |
 | `registers` | cottura conforme, non conforme con azione correttiva e filtro, campi obbligatori, non conformità aperta → avviso in dashboard → chiusura |
 | `traceability` | accettazione → lotto ricercabile con fornitore, merce respinta fuori magazzino, ricerca per fornitore e nessun risultato, avviso scadenze → filtro, produzione FEFO → storico → etichetta con allergeni → tracciabilità a valle e a monte |
-| `admin-modules` | fornitore → accettazione, ricetta con validazione e allergeni → produzioni, moduli on/off in dashboard, backup JSON, PDF con registri a modulo, guida |
+| `admin-modules` | fornitore → accettazione, ricetta con ingrediente scritto a mano e articolo di magazzino (allergene ereditato non modificabile, food cost parziale, "1 non collegato") → produzioni, moduli on/off in dashboard, backup JSON, PDF con registri a modulo, guida |
 | `report-export` | PDF con temperature, pulizie e firma; ora di rilevazione con dicitura "inviata …" per i dati arrivati in ritardo |
 | `demo-data` | locale e frigo creati, rinominati e modificati dalla schermata demo; generazione solo sugli apparecchi scelti; tutte le letture nel range; PDF filtrato con tutte le letture generate, "Regolare" e nessuna traccia di "demo"; rimozione in blocco; eliminazione del frigo; pulizie e opzione fuori range |
 

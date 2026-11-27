@@ -63,23 +63,37 @@ function isoInDays(days) {
 
 export const SEED_LOTS = {
   "lot-mozzarella": {
-    origin: "ingresso", code: "MZ-2411", product: "Mozzarella fior di latte", supplierId: "sup-caseificio",
+    origin: "ingresso", code: "MZ-2411", product: "Mozzarella fior di latte", productId: "prod-mozzarella", supplierId: "sup-caseificio",
     expiry: isoInDays(2), quantity: "5 kg", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
   },
   "lot-macinato": {
-    origin: "ingresso", code: "CM-7781", product: "Carne macinata", supplierId: "sup-macelleria",
+    origin: "ingresso", code: "CM-7781", product: "Carne macinata", productId: "prod-macinato", supplierId: "sup-macelleria",
     expiry: isoInDays(4), quantity: "8 kg", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
   },
   "lot-passata": {
-    origin: "ingresso", code: "PP-0091", product: "Passata di pomodoro", supplierId: "sup-caseificio",
+    origin: "ingresso", code: "PP-0091", product: "Passata di pomodoro", productId: "prod-passata", supplierId: "sup-caseificio",
     expiry: isoInDays(300), quantity: "12 bottiglie", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
   },
 };
 
+// Articoli di magazzino (predisposizione Magazzino): ingredienti delle
+// ricette, con prezzo e allergeni; i lotti demo sono collegati a questi.
+export const SEED_PRODUCTS = {
+  "prod-macinato": { name: "Carne macinata", category: "Carni", baseUnit: "kg", allergens: [], supplierId: "sup-macelleria", unitCost: 9.5, active: true },
+  "prod-passata": { name: "Passata di pomodoro", category: "Conserve e salse", baseUnit: "l", allergens: [], supplierId: "sup-caseificio", unitCost: 2, active: true },
+  "prod-sedano": { name: "Sedano", category: "Ortofrutta", baseUnit: "kg", allergens: ["sedano"], supplierId: "", unitCost: 3, active: true },
+  "prod-mozzarella": { name: "Mozzarella fior di latte", category: "Latticini e formaggi", baseUnit: "kg", allergens: ["latte"], supplierId: "sup-caseificio", unitCost: 8, active: true },
+};
+
 export const SEED_RECIPES = {
   "rec-ragu": {
-    name: "Ragù di carne", ingredients: ["Carne macinata", "Passata di pomodoro"], allergens: ["sedano"],
-    shelfLifeDays: 3, storage: "In frigorifero 0/+4 °C",
+    name: "Ragù di carne", portions: 10,
+    ingredients: [
+      { productId: "prod-macinato", name: "Carne macinata", qty: 1, unit: "kg" },
+      { productId: "prod-passata", name: "Passata di pomodoro", qty: 1.5, unit: "l" },
+      { productId: "prod-sedano", name: "Sedano", qty: 100, unit: "g" },
+    ],
+    allergens: [], shelfLifeDays: 3, storage: "In frigorifero 0/+4 °C",
   },
 };
 
@@ -138,6 +152,9 @@ async function main() {
   }
   for (const [id, lot] of Object.entries(SEED_LOTS)) {
     await withRetry(() => setDoc(doc(db, "lots", id), { ...lot, recordedAt: new Date(), createdAt: new Date() }));
+  }
+  for (const [id, product] of Object.entries(SEED_PRODUCTS)) {
+    await withRetry(() => setDoc(doc(db, "products", id), product));
   }
   for (const [id, recipe] of Object.entries(SEED_RECIPES)) {
     await withRetry(() => setDoc(doc(db, "recipes", id), recipe));

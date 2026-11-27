@@ -3,7 +3,8 @@
 > Documento di lavoro, aperto. Raccoglie idee e decisioni da prendere per
 > la prossima fase dell'ecosistema Masseria della Piana. Niente qui è
 > ancora implementato, salvo dove indicato come **già esistente**.
-> Ultimo aggiornamento: 27/11/2026.
+> Ultimo aggiornamento: 27/11/2026 (aggiunta la predisposizione M1 e la
+> proposta di collegamento menù ↔ HACCP, § 9).
 
 ---
 
@@ -47,6 +48,13 @@ cost.
 
 Mancano: **quantità numeriche con unità di misura**, **prezzi di
 acquisto**, **movimenti** di carico e scarico, **giacenza** calcolata.
+
+> **Già predisposto** (27/11/2026): anagrafica articoli (`products`) con
+> unità, prezzo e allergeni; ricette con ingredienti a righe collegati agli
+> articoli e dosi; allergeni ereditati; food cost per ricetta, porzione e
+> produzione; lotti collegati all'articolo; interruttore "Ingredienti solo
+> da magazzino" (spento nel periodo transitorio). Mancano giacenze,
+> movimenti e inventario.
 
 ## 3. Modulo Magazzino: requisiti
 
@@ -235,3 +243,55 @@ Cacio e pepe (1 porzione)
    consegna?
 7. Accesso unico (stesso login) tra le app: diventa necessario con
    l'assistente in entrambe?
+
+## 9. Collegamento con il menù: allergeni e food cost dei piatti
+
+**Domanda**: elencare nel menù i piatti dichiarati in HACCP, per avere food
+cost e allergeni rigorosi, oppure inserirli a mano?
+
+**Situazione oggi nel menù**: nessun allergene strutturato per piatto (ci
+sono solo le note libere sulla comanda, "Note (allergie, richieste…)") e
+un "costo interno" per piatto inserito a mano (`menuCosts`), usato solo per
+i margini nelle statistiche.
+
+**Proposta: collegare, non ricopiare.** A mano si finisce con due verità
+che divergono (si cambia il fornitore del pecorino, l'allergene cambia in
+HACCP ma non nel menù), e sugli allergeni l'errore ha conseguenze sanitarie
+e legali (Reg. UE 1169/2011). Il collegamento invece:
+
+1. ogni piatto del menù può essere **collegato a una ricetta HACCP**
+   ("scheda piatto"); il collegamento si fa una volta;
+2. per un piatto collegato **allergeni e costo interno arrivano da HACCP**
+   e nel menù sono in sola lettura; un piatto non collegato resta gestito a
+   mano, come oggi (periodo transitorio, stesso principio degli
+   ingredienti);
+3. il menù pubblico mostra gli allergeni per piatto (oggi assenti), e le
+   statistiche calcolano i margini con il food cost reale.
+
+**Come, tecnicamente** (i due progetti Firebase sono separati):
+
+| Passo | Cosa | Infrastruttura |
+|---|---|---|
+| 1 | HACCP esporta il "catalogo schede piatto" (id ricetta, nome, allergeni, food cost per porzione, data di aggiornamento) in JSON; il menù lo importa e permette di collegare ogni piatto a una scheda | nessuna: funziona subito |
+| 2 | Sincronizzazione automatica: una Cloud Function di HACCP, a ogni modifica di ricetta/articolo, aggiorna il catalogo nel progetto del menù | Cloud Functions (piano Blaze) + service account tra i progetti |
+| 3 | (con il magazzino) i piatti venduti in cassa scaricano le dosi dal magazzino | come sopra |
+
+**Contratto dati proposto** (catalogo schede piatto):
+
+```json
+{
+  "exportedAt": "2026-11-27T10:00:00Z",
+  "recipes": [
+    { "id": "rec-ragu", "name": "Ragù di carne", "allergens": ["sedano"],
+      "costPerPortion": 1.28, "costComplete": true, "updatedAt": "2026-11-27T09:58:00Z" }
+  ]
+}
+```
+
+Nel menù, sul piatto: `haccpRecipeId` (collegamento). Allergeni e costo
+non si salvano sul piatto: si leggono dal catalogo, così non possono
+divergere.
+
+**Valutazione**: non è troppo complicato. Il passo 1 è poco lavoro e dà
+subito il valore (allergeni corretti nel menù pubblico, food cost vero
+nelle statistiche); il passo 2 toglie l'ultimo gesto manuale.

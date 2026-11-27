@@ -28,7 +28,11 @@ test.describe("Amministrazione: fornitori, ricette, moduli, backup, report", () 
     await expect(page.getByLabel(/^fornitore/i).locator("option", { hasText: SUPPLIER })).toHaveCount(1, { timeout: 10_000 });
   });
 
-  test("ricetta: ingredienti e allergeni, poi disponibile nelle Produzioni", async ({ page }) => {
+  // Contratto cambiato con la predisposizione del Magazzino: gli
+  // ingredienti sono righe (articolo di magazzino o, nel periodo
+  // transitorio, scritto a mano) con dose e unità, non più un testo libero.
+  test("ricetta: ingredienti dal magazzino e scritti a mano, allergeni ereditati, poi nelle Produzioni", async ({ page }) => {
+    test.setTimeout(45_000); // molti passaggi: sotto carico supera i 15 s predefiniti
     await page.goto("/?sezione=ricette");
     await staffLogin(page, TEST_ADMIN);
     await page.getByRole("button", { name: /nuova ricetta/i }).click();
@@ -37,13 +41,26 @@ test.describe("Amministrazione: fornitori, ricette, moduli, backup, report", () 
     await page.getByRole("button", { name: /salva ricetta/i }).click();
     await expect(page.getByRole("alert")).toContainText(/almeno un ingrediente/i);
 
-    await page.getByLabel(/^ingredienti/i).fill("Farina 00, Uova, Latte");
-    await page.getByLabel("Uova").check();
-    await page.getByLabel("Latte e lattosio").check();
+    // 1: scritto a mano (transitorio), con il suo allergene aggiunto a mano.
+    await page.getByLabel("Ingrediente 1", { exact: true }).selectOption({ label: "Scritto a mano (non collegato)" });
+    await page.getByLabel("Nome ingrediente 1").fill("Farina 00");
+    await page.getByLabel("Dose ingrediente 1").fill("0,5");
+    await page.getByRole("group", { name: "Allergeni aggiunti a mano" }).getByLabel("Cereali con glutine").check();
+    // 2: articolo di magazzino, il suo allergene arriva da solo.
+    await page.getByRole("button", { name: /aggiungi ingrediente/i }).click();
+    await page.getByLabel("Ingrediente 2", { exact: true }).selectOption({ label: "Mozzarella fior di latte" });
+    await page.getByLabel("Dose ingrediente 2").fill("200");
+    await page.getByLabel("Unità ingrediente 2").selectOption("g");
+    await expect(page.getByTestId("recipe-allergens")).toContainText("Dagli articoli: Latte e lattosio");
+    await expect(page.getByRole("group", { name: "Allergeni aggiunti a mano" }).getByLabel(/latte e lattosio/i)).toBeDisabled();
+    await expect(page.getByTestId("recipe-cost")).toContainText(/parziale.*farina 00/i);
+
     await page.getByRole("button", { name: /salva ricetta/i }).click();
     const row = page.getByTestId("recipe-row").filter({ hasText: RECIPE });
-    await expect(row).toContainText("Farina 00, Uova, Latte", { timeout: 10_000 });
-    await expect(row).toContainText("Allergeni: Uova, Latte e lattosio");
+    await expect(row).toContainText("Farina 00 0,5 kg, Mozzarella fior di latte 200 g", { timeout: 10_000 });
+    await expect(row).toContainText("Allergeni: Latte e lattosio, Cereali con glutine");
+    await expect(row).toContainText("1 non collegato");
+    await expect(row).toContainText("(parziale)");
 
     await page.goto("/?sezione=produzioni");
     await expect(page.getByLabel(/^ricetta/i).locator("option", { hasText: RECIPE })).toHaveCount(1, { timeout: 10_000 });

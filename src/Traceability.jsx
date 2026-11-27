@@ -20,6 +20,7 @@ import { ALLERGENS } from "./recipes";
 import { openLabel, labelFromLot } from "./labels";
 import { displayValue } from "./registers";
 import { planLimits } from "./plan";
+import { subscribeProducts, formatEuro } from "./products";
 
 const fmtDate = (iso) => displayValue({ type: "date" }, iso);
 
@@ -54,8 +55,9 @@ function LotRow({ lot, supplierName, onOpen, warningDays }) {
   );
 }
 
-function LotDetail({ lot, lots, suppliers, session, onBack, onOpen, warningDays }) {
+function LotDetail({ lot, lots, suppliers, products, session, onBack, onOpen, warningDays }) {
   const supplier = suppliers.find((s) => s.id === lot.supplierId);
+  const product = lot.productId ? products.find((p) => p.id === lot.productId) : null;
   const usedIn = lotsUsing(lots, lot.id);
   const [busy, setBusy] = useState(false);
 
@@ -78,6 +80,9 @@ function LotDetail({ lot, lots, suppliers, session, onBack, onOpen, warningDays 
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "6px 16px", fontSize: TYPE.small }}>
           <span><span style={{ color: "var(--ink-soft)" }}>Origine:</span> {lot.origin === "produzione" ? "Produzione interna" : "Ingresso merce"}</span>
           {supplier && <span><span style={{ color: "var(--ink-soft)" }}>Fornitore:</span> {supplier.name}</span>}
+          <span data-testid="lot-product-link"><span style={{ color: "var(--ink-soft)" }}>Articolo di magazzino:</span> {product ? product.name : "non collegato"}</span>
+          {lot.unitCost != null && <span><span style={{ color: "var(--ink-soft)" }}>Prezzo:</span> {formatEuro(lot.unitCost)}{product ? `/${product.baseUnit}` : ""}</span>}
+          {lot.cost != null && <span><span style={{ color: "var(--ink-soft)" }}>Food cost produzione:</span> {formatEuro(lot.cost)}</span>}
           <span><span style={{ color: "var(--ink-soft)" }}>Scadenza:</span> {lot.expiry ? fmtDate(lot.expiry) : "—"}</span>
           {lot.quantity && <span><span style={{ color: "var(--ink-soft)" }}>Quantità:</span> {lot.quantity}</span>}
           <span><span style={{ color: "var(--ink-soft)" }}>Registrato:</span> {formatDateTime(measuredAt(lot))} · {lot.userName}</span>
@@ -108,7 +113,7 @@ function LotDetail({ lot, lots, suppliers, session, onBack, onOpen, warningDays 
               <LotRow key={ing.name} lot={src} supplierName={suppliers.find((s) => s.id === src.supplierId)?.name} onOpen={() => onOpen(src.id)} warningDays={warningDays} />
             ) : (
               <div key={ing.name} className="hc-card" style={{ padding: SPACE.md, marginBottom: SPACE.sm, fontSize: TYPE.small }}>
-                {ing.name} · <span style={{ color: "var(--ink-soft)" }}>nessun lotto collegato</span>
+                {ing.name}{ing.qty != null ? ` · ${String(Math.round(ing.qty * 1000) / 1000).replace(".", ",")} ${ing.unit || ""}` : ""} · <span style={{ color: "var(--ink-soft)" }}>nessun lotto collegato</span>
               </div>
             );
           })}
@@ -135,12 +140,14 @@ export default function Traceability({ onBack, initialFilter = "disponibili", pl
   const session = useStaffSession();
   const [lots, setLots] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
+  const [products, setProducts] = useState([]);
   const [q, setQ] = useState("");
   const [filter, setFilter] = useState(initialFilter);
   const [openId, setOpenId] = useState(null);
 
   useEffect(() => subscribeLots(setLots, (err) => console.error("[lotti] Errore lettura:", err)), []);
   useEffect(() => subscribeSuppliers(setSuppliers, (err) => console.error("[lotti] Errore fornitori:", err)), []);
+  useEffect(() => subscribeProducts(setProducts, (err) => console.error("[lotti] Errore articoli:", err)), []);
 
   const visible = useMemo(() => {
     let list = searchLots(lots, q, { suppliers });
@@ -158,7 +165,7 @@ export default function Traceability({ onBack, initialFilter = "disponibili", pl
       <TopBar title="Lotti e tracciabilità" onBack={onBack} />
       <div style={{ maxWidth: 760, margin: "0 auto", padding: SPACE.lg }}>
         {openLot ? (
-          <LotDetail lot={openLot} lots={lots} suppliers={suppliers} session={session} onBack={() => setOpenId(null)} onOpen={setOpenId} warningDays={warningDays} />
+          <LotDetail lot={openLot} lots={lots} suppliers={suppliers} products={products} session={session} onBack={() => setOpenId(null)} onOpen={setOpenId} warningDays={warningDays} />
         ) : (
           <>
             <div style={{ position: "relative", marginBottom: SPACE.md }}>

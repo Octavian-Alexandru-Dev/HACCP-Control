@@ -20,8 +20,10 @@ import { registerIcon } from "./icons";
 import { subscribeRecentEntries, recordRegisterEntry, closeNonConformity } from "./registerEntries";
 import { subscribeSuppliers } from "./suppliers";
 import { subscribeLots, createLot } from "./lots";
+import { subscribeProducts, findProductByName } from "./products";
+import { subscribeInventorySettings } from "./settings";
 
-function FieldInput({ id, field, value, onChange, suppliers, lots }) {
+function FieldInput({ id, field, value, onChange, suppliers, lots, products = [] }) {
   switch (field.type) {
     case "textarea":
       return <TextArea id={id} rows={2} value={value} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} />;
@@ -42,6 +44,18 @@ function FieldInput({ id, field, value, onChange, suppliers, lots }) {
           <option value="">Scegli fornitore…</option>
           {suppliers.filter((s) => s.active !== false).map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </Select>
+      );
+    case "product":
+      // Articolo di magazzino (products.js): suggerito dall'elenco; il
+      // collegamento avviene per nome al salvataggio. Con "ingredienti solo
+      // da magazzino" acceso un nome non in elenco non è accettato.
+      return (
+        <>
+          <TextInput id={id} list={`${id}-list`} value={value} onChange={(e) => onChange(e.target.value)} placeholder={field.placeholder} />
+          <datalist id={`${id}-list`}>
+            {products.filter((p) => p.active !== false).map((p) => <option key={p.id} value={p.name} />)}
+          </datalist>
+        </>
       );
     case "lot":
       // Suggerisce i lotti disponibili in magazzino, ma accetta anche un
@@ -66,7 +80,7 @@ function FieldInput({ id, field, value, onChange, suppliers, lots }) {
   }
 }
 
-function EntryForm({ register, session, suppliers, lots, limits, control }) {
+function EntryForm({ register, session, suppliers, lots, limits, control, products = [], strict = false }) {
   const [values, setValues] = useState(() => initialValues(register));
   const [note, setNote] = useState("");
     const [error, setError] = useState("");
@@ -85,6 +99,12 @@ function EntryForm({ register, session, suppliers, lots, limits, control }) {
       return;
     }
     if (!canSave) return;
+    const productField = register.fields.find((f) => f.type === "product");
+    const product = productField ? findProductByName(products, values[productField.key]) : null;
+    if (productField && strict && !product) {
+      setError(`"${values[productField.key]}" non è tra gli articoli di magazzino: sceglilo dall'elenco.`);
+      return;
+    }
     const entry = recordRegisterEntry({
       registerType: register.id, values, reasons, correctiveNote: note,
       userId: session.user.uid, userName: session.name, controlId: control?.id || null,
@@ -96,6 +116,8 @@ function EntryForm({ register, session, suppliers, lots, limits, control }) {
     if (register.createsLot && values.outcome !== "respinto") {
       writes.push(createLot({
         origin: "ingresso", code: values.lot.trim(), product: values.product.trim(), supplierId: values.supplierId,
+        productId: product?.id || null,
+        unitCost: values.unitCost !== "" && values.unitCost != null ? Number(String(values.unitCost).replace(",", ".")) : (product?.unitCost ?? null),
         expiry: values.expiry || null, quantity: values.quantity || "", registerEntryId: entry.id,
         userId: session.user.uid, userName: session.name,
       }).saved);
@@ -127,6 +149,7 @@ function EntryForm({ register, session, suppliers, lots, limits, control }) {
                 onChange={(v) => setValues((prev) => ({ ...prev, [field.key]: v }))}
                 suppliers={suppliers}
                 lots={lots}
+                products={products}
               />
             </Field>
           </div>
@@ -244,6 +267,8 @@ export default function RegisterView({ registerId, controlId = null, planDoc = n
   const [entries, setEntries] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [lots, setLots] = useState([]);
+  const [products, setProducts] = useState([]);
+  const [inventory, setInventory] = useState({});
   const [filter, setFilter] = useState("tutte");
 
   useEffect(() => {
@@ -253,6 +278,8 @@ export default function RegisterView({ registerId, controlId = null, planDoc = n
   }, [register?.id]);
   useEffect(() => subscribeSuppliers(setSuppliers, (err) => console.error("[registro] Errore fornitori:", err)), []);
   useEffect(() => subscribeLots(setLots, (err) => console.error("[registro] Errore lotti:", err)), []);
+  useEffect(() => subscribeProducts(setProducts, (err) => console.error("[registro] Errore articoli:", err)), []);
+  useEffect(() => subscribeInventorySettings(setInventory, (err) => console.error("[registro] Errore impostazioni:", err)), []);
 
   const visible = useMemo(() => {
     if (filter === "non-conformi") return entries.filter((e) => e.nonConforming || e.values?.status === "aperta");
@@ -277,7 +304,7 @@ export default function RegisterView({ registerId, controlId = null, planDoc = n
           </div>
         )}
         <ControlBanner control={control} ccp={ccp} />
-        <EntryForm register={register} session={session} suppliers={suppliers} lots={lots} limits={limits} control={control} />
+        <EntryForm register={register} session={session} suppliers={suppliers} lots={lots} limits={limits} control={control} products={products} strict={!!inventory?.strictIngredients} />
 
         <SectionTitle right={
           <div style={{ display: "flex", gap: 6 }}>

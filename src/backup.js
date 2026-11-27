@@ -7,7 +7,7 @@ import { db } from "./firebase-db";
 
 export const BACKUP_COLLECTIONS = [
   "zones", "equipment", "temperatureLogs", "cleaningTasks", "cleaningLogs",
-  "registerEntries", "suppliers", "lots", "recipes",
+  "registerEntries", "suppliers", "lots", "recipes", "products",
 ];
 
 function serialize(value) {
@@ -23,8 +23,8 @@ export async function buildBackup() {
     const snap = await getDocs(collection(db, name));
     out.collections[name] = snap.docs.map((d) => ({ id: d.id, ...serialize(d.data()) }));
   }
-  const modules = await getDoc(doc(db, "settings", "modules"));
-  out.settings = { modules: modules.exists() ? modules.data() : {} };
+  const [modules, inventory] = await Promise.all([getDoc(doc(db, "settings", "modules")), getDoc(doc(db, "settings", "inventory"))]);
+  out.settings = { modules: modules.exists() ? modules.data() : {}, inventory: inventory.exists() ? inventory.data() : {} };
   return out;
 }
 

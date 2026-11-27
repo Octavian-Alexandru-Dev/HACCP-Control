@@ -79,6 +79,11 @@ Note:
   per le voci di navigazione usa `getByRole("navigation", { name:
   "Sezioni" })` e nomi esatti, altrimenti un pulsante della pagina con
   testo simile (es. "Non conformi" / "Non conformità") diventa ambiguo.
+- `magazzino-rigoroso.spec.js` gira nel progetto `piano` (impostazione
+  globale settings/inventory): lo spegne sempre in `finally`.
+- Interruttori che scrivono impostazioni (moduli, modalità rigorosa):
+  stato locale ottimistico, altrimenti la spunta "non cambia" finché il
+  server non risponde (e Playwright `check()` fallisce).
 - `demo-data.spec.js` è seriale: la pulizia rimuove TUTTI i dati demo.
 - Le query per data usano `recordedAt` (ora di rilevazione, valida
   offline); `createdAt` (serverTimestamp) è solo la prova di ricezione.

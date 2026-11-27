@@ -82,3 +82,4 @@ export async function resetNavPrefsByName(name) {
     console.error("[test cleanup] Reset navPrefs fallito:", err.message || err);
   }
 }
+export const deleteTestProductByName = (name) => deleteWhere("products", "name", name);

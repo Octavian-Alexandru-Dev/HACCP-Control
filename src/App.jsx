@@ -15,7 +15,7 @@
 // case-insensitive and "./DemoData" resolved to demoData.js (blank page).
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
-  ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, Sparkles, ChefHat, Boxes, BookOpen, BookMarked, BookText,
+  ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, Sparkles, ChefHat, Boxes, BookOpen, BookMarked, BookText, Package,
 } from "lucide-react";
 import { useUrlState, FALLBACK_STYLE, useWide } from "./shared";
 import { AppLayout } from "./Navigation";
@@ -45,6 +45,7 @@ const Recipes = lazy(() => import("./Recipes.jsx"));
 const Guide = lazy(() => import("./Guide.jsx"));
 const Label = lazy(() => import("./Label.jsx"));
 const PlanView = lazy(() => import("./PlanView.jsx"));
+const Products = lazy(() => import("./Products.jsx"));
 
 function AppShell() {
   const session = useStaffSession();
@@ -94,6 +95,7 @@ function AppShell() {
         ...registerItems("merci"),
         { key: "produzioni", label: "Produzioni ed etichette", icon: ChefHat, area: "produzioni" },
         { key: "lotti", label: "Lotti, scadenze, tracciabilità", icon: Boxes, area: "lotti" },
+        ...(canAdmin ? [{ key: "articoli", label: "Articoli di magazzino", icon: Package, area: "articoli" }] : []),
       ] : [],
     },
     { id: "gestione", label: REGISTER_GROUPS.find((g) => g.id === "gestione").label, items: canOperate ? registerItems("gestione") : [] },
@@ -153,6 +155,7 @@ function AppShell() {
           case "piano": return canOperate ? <PlanView planDoc={planDoc} canAdmin={canAdmin} go={go} onBack={onBack} /> : dashboard;
           case "anagrafica": return canAdmin ? <Admin onBack={onBack} planDoc={planDoc} focusPlan={tab === "piano"} /> : dashboard;
           case "ricette": return canAdmin ? <Recipes onBack={onBack} /> : dashboard;
+          case "articoli": return canAdmin ? <Products onBack={onBack} /> : dashboard;
           case "report": return canAdmin ? <Report onBack={onBack} planDoc={planDoc} /> : dashboard;
           case "demo": return canAdmin && DEMO_TOOLS ? <DemoData onBack={onBack} /> : dashboard;
           case "profilo": return <Profile onBack={onBack} />;

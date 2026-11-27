@@ -40,7 +40,7 @@ function RegisterTable({ type, entries, suppliers, signatures, customDefs }) {
         { key: "lot", label: "Lotto", render: (v) => v.lot },
         { key: "quantity", label: "Quantità", render: (v) => v.quantity || "—" },
         { key: "expiry", label: "Scadenza", render: (v) => displayValue({ type: "date" }, v.expiry) },
-        { key: "ingredients", label: "Ingredienti (lotto)", render: (v) => (v.ingredients || []).map((i) => `${i.name}${i.lotCode ? ` (${i.lotCode})` : ""}`).join(", ") || "—" },
+        { key: "ingredients", label: "Ingredienti (lotto)", render: (v) => (v.ingredients || []).map((i) => `${i.name}${i.qty != null ? ` ${String(Math.round(i.qty * 1000) / 1000).replace(".", ",")} ${i.unit || ""}` : ""}${i.lotCode ? ` (${i.lotCode})` : ""}`).join(", ") || "—" },
       ];
   return (
     <section className="hc-print-section">

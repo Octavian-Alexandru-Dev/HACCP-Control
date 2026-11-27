@@ -21,3 +21,16 @@ export function isModuleEnabled(modules, id) {
 export async function setModuleEnabled(id, enabled) {
   return setDoc(modulesDocRef(), { [id]: enabled }, { merge: true });
 }
+
+// Impostazioni del magazzino (settings/inventory). `strictIngredients`:
+// gli ingredienti di ricette e produzioni si scelgono SOLO tra gli articoli
+// di magazzino. Spento nel periodo transitorio (si può ancora scrivere un
+// ingrediente a mano, segnalato come "non collegato"); da accendere quando
+// l'anagrafica articoli è completa.
+export function subscribeInventorySettings(onChange, onError) {
+  return onSnapshot(doc(db, "settings", "inventory"), (snap) => onChange(snap.exists() ? snap.data() : {}), onError);
+}
+
+export async function setStrictIngredients(enabled) {
+  return setDoc(doc(db, "settings", "inventory"), { strictIngredients: enabled }, { merge: true });
+}

@@ -171,10 +171,11 @@ export const REGISTERS = [
     createsLot: true,
     fields: [
       { key: "supplierId", label: "Fornitore", type: "supplier", required: true },
-      { key: "product", label: "Prodotto", type: "text", required: true, placeholder: "Mozzarella fior di latte" },
+      { key: "product", label: "Prodotto", type: "product", required: true, placeholder: "Mozzarella fior di latte" },
       { key: "lot", label: "Lotto del fornitore", type: "text", required: true, placeholder: "L2411-07" },
       { key: "expiry", label: "Scadenza", type: "date", required: true },
       { key: "quantity", label: "Quantità", type: "text", placeholder: "10 kg" },
+      { key: "unitCost", label: "Prezzo per unità (€)", type: "number", placeholder: "Facoltativo" },
       { key: "temp", label: "Temperatura all'arrivo (°C)", type: "number", placeholder: "4" },
       { key: "packagingOk", label: "Imballo integro", type: "checkbox", defaultValue: true },
       { key: "labelOk", label: "Etichettatura conforme", type: "checkbox", defaultValue: true },

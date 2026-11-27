@@ -12,22 +12,27 @@
 import { recordRegisterEntry } from "./registerEntries";
 import { createLot, newProductionLotCode, isoDateAfterDays } from "./lots";
 
-export function recordProduction({ recipe, quantity, ingredientLots, userId, userName }) {
+// ingredientLots: [{ ingredient: {productId, name, qty, unit}, lot }], con
+// `qty` già riportata alla quantità effettivamente prodotta. `allergens`:
+// quelli calcolati dalla ricetta e dagli articoli (recipeAllergens).
+export function recordProduction({ recipe, quantity, portions = null, ingredientLots, allergens, cost = null, userId, userName }) {
   const code = newProductionLotCode();
   const expiry = recipe.shelfLifeDays ? isoDateAfterDays(recipe.shelfLifeDays) : null;
   const ingredients = ingredientLots.map(({ ingredient, lot }) => ({
-    name: ingredient, lotId: lot?.id || null, lotCode: lot?.code || null,
+    name: ingredient.name, productId: ingredient.productId || lot?.productId || null,
+    qty: ingredient.qty ?? null, unit: ingredient.unit || null,
+    lotId: lot?.id || null, lotCode: lot?.code || null,
   }));
 
   const lot = createLot({
     origin: "produzione", code, product: recipe.name, recipeId: recipe.id, expiry, quantity: quantity || "",
     ingredientLotIds: ingredients.map((i) => i.lotId).filter(Boolean), ingredients,
-    allergens: recipe.allergens || [], storage: recipe.storage || "", userId, userName,
+    allergens: allergens || [], storage: recipe.storage || "", portions, cost, userId, userName,
   });
 
   const entry = recordRegisterEntry({
     registerType: "produzione",
-    values: { product: recipe.name, recipeId: recipe.id, quantity: quantity || "", lot: code, expiry, ingredients },
+    values: { product: recipe.name, recipeId: recipe.id, quantity: quantity || "", portions, lot: code, expiry, ingredients, cost },
     reasons: [],
     correctiveNote: "",
     lotId: lot.id,
@@ -36,7 +41,7 @@ export function recordProduction({ recipe, quantity, ingredientLots, userId, use
   });
 
   const label = {
-    code, expiry, product: recipe.name, quantity, ingredients, allergens: recipe.allergens || [], storage: recipe.storage || "",
+    code, expiry, product: recipe.name, quantity, ingredients, allergens: allergens || [], storage: recipe.storage || "",
     producedAt: new Date().toISOString(), userName,
   };
   return { label, saved: Promise.all([lot.saved, entry.saved]) };
