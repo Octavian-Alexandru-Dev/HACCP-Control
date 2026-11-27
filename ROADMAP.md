@@ -12,6 +12,18 @@
 - [x] Esportazione PDF flessibile (intervallo di date libero, filtro
       zona/apparecchio) per le ispezioni ASL
 - [x] Funzionamento offline (cache locale Firestore)
+- [x] Registri a modulo dichiarativi (`src/registers.js`): cotture,
+      abbattimento, decongelamento, olio di frittura, accettazione merce,
+      manutenzioni, infestanti, non conformità (aperta/chiusa),
+      formazione, rifiuti — con regole di conformità e blocco soft
+- [x] Fornitori, magazzino lotti, scadenze con avvisi in dashboard,
+      tracciabilità a monte/valle con ricerca istantanea
+- [x] Ricette con i 14 allergeni UE, produzioni FEFO, etichette di lotto
+- [x] Report PDF esteso a tutti i registri
+- [x] Moduli attivabili (piani Base / Pro), backup JSON, guida HACCP
+- [x] Tema allineato al menù digitale ("Essenziale", WCAG AA)
+- [ ] Collegamento con il menù digitale (link reciproco tra le due app,
+      percorso speculare)
 - [ ] Deploy su un vero progetto Firebase (richiede setup manuale, vedi
       README.md → "Deploy")
 
@@ -28,6 +40,18 @@ dall'admin — vedi "Dati demo" più sotto) — quando il gateway sarà pronto,
 scriverà nella stessa collection con la stessa struttura, senza migrazione
 dei dati storici né modifiche ai report esistenti (vedi
 `src/temperatureLogs.js`).
+
+## Fase 3 — Automazioni (pianificata)
+
+- **Assistente HACCP conversazionale**: oggi la Guida è una base di
+  conoscenza statica e offline (`src/Guide.jsx`). Un assistente basato su
+  un modello linguistico richiede un backend (es. Cloud Function) che
+  custodisca la chiave API: mai nel client.
+- **Scansione fatture**: foto della fattura → riconoscimento di prodotti,
+  lotti e scadenze → bozza di Accettazione merce da confermare. Stesso
+  vincolo di backend.
+- **Notifiche push** per scadenze e non conformità aperte (oggi solo
+  avvisi in dashboard).
 
 ## Dati demo (strumento admin)
 

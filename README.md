@@ -1,83 +1,459 @@
 # HACCP Control
 
-Modulo verticale per la digitalizzazione del registro temperature e del
-piano di pulizia HACCP di un locale di ristorazione. Fase 1 (MVP):
-inserimento manuale assistito da tablet/mobile, nessuna integrazione IoT
-ancora attiva (vedi [ROADMAP.md](./ROADMAP.md)).
+Registro di autocontrollo HACCP digitale per la ristorazione, da tablet e
+smartphone. Sostituisce i registri cartacei (temperature, pulizie,
+cotture, abbattimento, accettazione merce, non conformità…), gestisce
+lotti, scadenze, ricette, produzioni ed etichette, e genera in un tap il
+PDF da mostrare durante un controllo ASL/NAS.
 
-Progetto gemello di [menu-masseria](https://github.com/octavian-alexandru-dev/menu-masseria)
-(menù digitale): stessa infrastruttura (React + Vite, Firebase Auth/Firestore,
-emulatore Docker per test/sviluppo locale), ma **progetto Firebase separato**
-— vedi "Infrastruttura" più sotto per il perché.
+Fa parte dell'ecosistema di applicazioni sviluppato per **Masseria della
+Piana** (agriturismo a Candidoni, RC), insieme al
+[menù digitale e cassa](https://github.com/octavian-alexandru-dev/menu-masseria):
+stessa infrastruttura (React + Vite, Firebase, emulatore Docker), stesso
+linguaggio visivo, ma deploy e progetto Firebase separati (vedi
+[Ecosistema e infrastruttura](#ecosistema-e-infrastruttura)).
 
-## Funzionalità
+> **Stato:** Fase 1 completa: tutti i registri si compilano a mano, sono
+> validati e funzionano anche offline. Le sonde di temperatura automatiche
+> (Fase 2) e l'assistente AI e la lettura delle fatture (Fase 3) sono in
+> [ROADMAP.md](./ROADMAP.md).
 
-- **Registro temperature**: anagrafica zone/apparecchiature configurabile,
-  check giornaliero per fascia oraria (apertura/metà giornata/chiusura), con
-  range di tolleranza per apparecchio. Un valore fuori range non viene mai
-  scartato: il modulo chiede una nota di azione correttiva prima di poter
-  salvare (blocco soft), poi registra valore e nota insieme.
-- **Piano di pulizia**: assistente, non sorvegliante — checklist con
-  prodotto/tempo di posa/DPI a portata di tocco, un tap per segnare una
-  mansione fatta. Nessun concetto di mansione "in ritardo" o "saltata": lo
-  storico mostra solo cosa è stato fatto.
-- **Esportazione report**: PDF (stampa del browser) per le ispezioni ASL,
-  filtri liberi per intervallo di date/zona/apparecchio, firma digitale
-  dell'operatore timbrata solo sulle voci che ha effettivamente compilato lui
-  da autenticato.
-- **Funzionamento offline**: cache locale persistente di Firestore — una
-  rilevazione fatta con la connessione instabile in cucina non va persa, si
-  sincronizza da sola al ritorno della rete.
-- **Dati demo (solo admin)**: genera in un tap letture di temperatura e
-  completamenti pulizia fittizi ma plausibili, per popolare rapidamente
-  l'app durante demo/sviluppo/test. Le voci restano marcate come demo,
-  sono escluse dall'esportazione PDF per le ispezioni ASL e si possono
-  rimuovere in blocco dalla stessa schermata.
+---
 
-## Infrastruttura
+## Indice
 
-Stesso pattern del menù digitale, **progetto Firebase separato**: un
-incidente o una regola sbagliata qui non può mai toccare il menù (o
-viceversa), e i due prodotti restano deployabili/scalabili in modo
-indipendente. Gli account staff (admin/operatore) sono ricreati a mano nel
-progetto Firebase di questo modulo — non condivisi automaticamente con
-quello del menù, che è un progetto diverso — con le stesse credenziali per
-comodità operativa di chi gestisce il locale.
+- [Funzionalità in sintesi](#funzionalità-in-sintesi)
+- [Funzionalità nel dettaglio](#funzionalità-nel-dettaglio)
+- [Ruoli e permessi](#ruoli-e-permessi)
+- [Piani Base / Pro e moduli attivi](#piani-base--pro-e-moduli-attivi)
+- [Interfaccia e tema](#interfaccia-e-tema)
+- [Principi di progettazione](#principi-di-progettazione)
+- [Stack](#stack)
+- [Modello dati (Firestore)](#modello-dati-firestore)
+- [Struttura del progetto](#struttura-del-progetto)
+- [Provarla in locale](#provarla-in-locale-nessuna-credenziale-reale)
+- [Test](#test)
+- [Ecosistema e infrastruttura](#ecosistema-e-infrastruttura)
+- [Deploy](#deploy)
 
-## Sviluppo locale
+---
 
-Richiede Docker (emulatore Firebase locale, nessun progetto reale
-necessario per sviluppare/testare):
+## Funzionalità in sintesi
+
+| Area | Cosa fa | Piano |
+|---|---|---|
+| **Temperature frigo e congelatori** | Check per fascia oraria (apertura / metà giornata / chiusura), range di tolleranza per apparecchio, nota correttiva obbligatoria fuori range | Base |
+| **Pulizia e sanificazione** | Checklist per zona con prodotto, tempo di posa e DPI; un tap per segnare "Fatto" | Base |
+| **Cotture** | Temperatura al cuore, durata, lotto; non conforme sotto i 75 °C | Base |
+| **Abbattimento** | Ciclo positivo/negativo, temperatura iniziale e finale, durata; limiti +3 °C in 90' e -18 °C in 240' | Base |
+| **Decongelamento** | Metodo, temperatura finale, "da consumare entro"; non conforme se a temperatura ambiente | Base |
+| **Olio di frittura** | Composti polari %, intervento (controllo / rabbocco / filtrazione / sostituzione); non conforme oltre il 25% senza sostituzione | Base |
+| **Produzioni ed etichette** | Da una ricetta: lotti degli ingredienti proposti in ordine FEFO, nuovo lotto del prodotto finito, etichetta stampabile | Base |
+| **Ricette** | Ingredienti, i 14 allergeni UE, durata, conservazione | Base |
+| **Lotti, scadenze, tracciabilità** | Magazzino lotti, avvisi in scadenza/scaduti, ricerca istantanea, catena a monte e a valle | Base |
+| **Accettazione merce** | Fornitore, lotto, scadenza, temperatura, imballo ed etichetta, esito; la merce accettata diventa un lotto | Pro |
+| **Manutenzione attrezzature** | Ordinaria, straordinaria, taratura; tecnico e prossima scadenza | Pro |
+| **Controllo infestanti** | Punto di controllo, esito, ditta | Pro |
+| **Non conformità** | Anomalia, causa, azione correttiva, stato aperta/chiusa con chi e quando | Pro |
+| **Formazione del personale** | Dipendente, corso, ente, ore, scadenza attestato | Pro |
+| **Rifiuti e scarti** | Tipologia (organico, olio esausto, SOA…), quantità, ditta, n. formulario | Pro |
+| **Report PDF** | Qualsiasi periodo, filtro zona/apparecchio, scelta dei registri, firma dell'operatore | tutti |
+| **Guida HACCP** | Risposte rapide su limiti, tempi, allergeni, documenti; ricerca istantanea, offline | tutti |
+| **Anagrafica** | Zone, apparecchiature, mansioni di pulizia, fornitori, moduli attivi, backup JSON | tutti |
+| **Offline** | Cache persistente: si compila senza rete, si sincronizza al ritorno | tutti |
+| **Dati demo** | Genera e rimuove in blocco dati fittizi per demo e test (mai nei PDF) | tutti |
+
+---
+
+## Funzionalità nel dettaglio
+
+### Dashboard
+
+La schermata iniziale saluta l'operatore e mostra la data. Le sezioni sono
+raggruppate come su un registro cartaceo: **Controlli quotidiani**,
+**Merci e tracciabilità**, **Gestione e prevenzione**, **Amministrazione**.
+In cima compaiono gli **avvisi**, ognuno toccabile per andare dritto al
+punto:
+
+- lotti **scaduti** ancora in magazzino (rosso);
+- lotti **in scadenza** nei prossimi 3 giorni (arancio);
+- **non conformità aperte** (arancio).
+
+Ogni avviso ha sempre un testo ("2 lotti in scadenza nei prossimi
+giorni"): il colore da solo non porta mai un'informazione. Ogni schermata
+ha il suo URL (`?sezione=…&registro=…`), quindi si può salvare nei
+preferiti del tablet e il tasto Indietro del browser funziona.
+
+### Registro temperature
+
+- Zone (Cucina, Bar, Magazzino, …) e apparecchiature configurabili
+  dall'admin, ognuna con il **proprio range di tolleranza** (es. frigo
+  carni 0/+4 °C, freezer -22/-18 °C).
+- Si sceglie la zona e la **fascia oraria**. Quella più probabile
+  (apertura / metà giornata / chiusura) viene proposta in base all'ora, ma
+  si può cambiare, ad esempio per un controllo fatto in ritardo.
+- **Blocco soft fuori range**: il valore non viene mai rifiutato. Se è
+  fuori dal range, il modulo chiede un'azione correttiva e salva valore e
+  nota **insieme**. Il registro serve a far emergere i problemi, non a
+  nasconderli.
+- Sotto ogni apparecchio compaiono le letture di oggi in quella fascia:
+  valore, ora, operatore, nota.
+- Ogni lettura porta `source: "manual"`. Le sonde automatiche della Fase 2
+  scriveranno `"sensor"` nella stessa collection, senza migrare nulla.
+
+### Piano di pulizia e sanificazione
+
+- Mansioni per zona con **frequenza** (giornaliera / settimanale /
+  mensile), **prodotto**, **tempo di posa** e **DPI**, visibili come chip
+  sulla card.
+- Un tap su **Fatto** registra chi e quando. Sotto la card compaiono le
+  esecuzioni di oggi.
+- Per scelta esplicita è un **assistente, non un sorvegliante**: non esiste
+  il concetto di mansione "in ritardo" o "saltata". Nessun contatore
+  rosso, nessuna colpa: lo storico mostra solo ciò che è stato fatto. Un
+  test E2E impedisce che questo linguaggio ricompaia.
+
+### Registri a modulo
+
+Cotture, abbattimento, decongelamento, olio di frittura, accettazione
+merce, manutenzioni, infestanti, non conformità, formazione e rifiuti
+condividono un unico motore (`src/registers.js` + `src/RegisterView.jsx`).
+Ogni registro è **solo una definizione dichiarativa**: campi (testo,
+numero, data, scelta, spunta, fornitore, lotto con suggerimenti dal
+magazzino), piano di appartenenza e regola di conformità. Da questa
+definizione derivano automaticamente il modulo, lo storico e la tabella
+del PDF. Aggiungere un registro nuovo vuol dire aggiungere un oggetto, non
+una schermata.
+
+Comportamento comune a tutti i registri:
+
+- campi obbligatori segnati con `*`. Se ne manca uno, il messaggio dice
+  esattamente quali ("Compila: Prodotto, Scadenza.");
+- **regola di conformità** con i limiti di buona prassi (Reg. CE 852/2004 e
+  manuali di settore):
+
+  | Registro | Non conforme se… |
+  |---|---|
+  | Cotture | temperatura al cuore < 75 °C |
+  | Abbattimento positivo | finale > +3 °C o durata > 90 minuti |
+  | Abbattimento negativo | finale > -18 °C o durata > 240 minuti |
+  | Decongelamento | a temperatura ambiente, oppure in frigo con finale > +4 °C |
+  | Olio di frittura | composti polari > 25% senza sostituzione |
+  | Accettazione merce | imballo non integro, etichetta non conforme, merce respinta o accettata con riserva |
+  | Controllo infestanti | tracce o presenza |
+
+- la voce non conforme **non viene rifiutata**: il modulo elenca i motivi e
+  chiede l'azione correttiva (blocco soft, come per le temperature);
+- **storico** delle ultime 50 voci, con badge testuale "Conforme" / "Non
+  conforme" e filtro "Non conformi";
+- **funziona offline**: il modulo si svuota subito e la voce compare nello
+  storico anche senza rete. La sincronizzazione avviene in background, e
+  un eventuale errore di scrittura viene comunque segnalato.
+
+Le **non conformità** hanno uno stato *aperta / chiusa*. Una voce aperta
+compare negli avvisi della dashboard e si chiude con un tap ("Chiudi non
+conformità"), registrando chi l'ha chiusa e quando. È l'unica modifica
+ammessa su una voce già registrata: un registro di autocontrollo non si
+riscrive.
+
+### Accettazione merce → lotti
+
+Ogni fornitura **accettata** (anche con riserva) crea automaticamente un
+**lotto in magazzino** con fornitore, lotto del fornitore, scadenza e
+quantità. La merce **respinta** resta solo nel registro, con il motivo, e
+non entra mai in magazzino.
+
+### Ricette, produzioni ed etichette
+
+- **Ricette** (admin): ingredienti, i **14 allergeni** dell'Allegato II del
+  Reg. UE 1169/2011, durata in giorni e modalità di conservazione.
+- **Produzioni**: si sceglie la ricetta e per ogni ingrediente l'app
+  propone i lotti disponibili con quel nome, **preselezionando quello più
+  vicino alla scadenza (FEFO)**. Con un tap:
+  1. registra la produzione con i lotti usati;
+  2. crea il **lotto del prodotto finito** (`P-AAAAMMGG-XXXX`) con
+     scadenza = oggi + durata della ricetta;
+  3. propone **"Stampa etichetta"**.
+- **Etichetta** (100×70 mm, adatta alle etichettatrici termiche, si stampa
+  anche su A4): nome, lotto, data e ora di produzione, operatore,
+  quantità, ingredienti, **allergeni in maiuscolo grassetto**,
+  conservazione, "da consumare entro". Si può ristampare dal dettaglio del
+  lotto.
+
+### Lotti, scadenze e tracciabilità
+
+- **Ricerca istantanea** per codice lotto, prodotto o fornitore, senza
+  distinguere maiuscole e accenti.
+- Filtri: *In magazzino*, *In scadenza*, *Scaduti*, *Tutti*. Ogni lotto ha
+  un badge di stato testuale ("Scade tra 2 g", "Scaduto", "Valido",
+  "Esaurito", "Smaltito").
+- **Dettaglio lotto**: origine (ingresso o produzione interna), fornitore,
+  scadenza, quantità, chi l'ha registrato, allergeni.
+  - **A monte**: per un prodotto finito, i lotti degli ingredienti
+    (toccabili, quindi si risale fino al fornitore).
+  - **A valle**: tutte le produzioni che hanno usato quel lotto. È quello
+    che serve in caso di **richiamo** (Reg. CE 178/2002, art. 18).
+- Un lotto **non si cancella mai**: si chiude come *Esaurito* o
+  *Smaltito*, con chi e quando, e resta consultabile.
+
+### Report PDF per i controlli
+
+- Periodo **libero** (nessun vincolo mensile o settimanale: l'ispettore
+  chiede quello che chiede), filtro per zona e apparecchio, scelta dei
+  registri da includere (temperature, pulizie e ognuno dei registri a
+  modulo, produzioni comprese).
+- Una tabella per registro, con data, ora, tutti i campi, esito con motivi
+  e azione correttiva, operatore e **firma digitale**.
+- La firma (immagine caricata nel Profilo) compare **solo sulle voci che
+  quell'operatore ha compilato da autenticato**. Data e ora sono sempre
+  quelle reali del server.
+- Il PDF lo genera il browser ("Stampa → Salva come PDF"): nessuna libreria
+  PDF da mantenere. Le voci demo sono sempre escluse.
+
+### Guida HACCP
+
+Promemoria operativo consultabile anche offline: temperature di
+conservazione, cotture, abbattimento, decongelamento, olio, controllo
+merci, FEFO, richiami, etichette, i 14 allergeni, pulizia e sanificazione,
+infestanti, formazione, cosa chiede un ispettore, cosa fare con un valore
+fuori limite. Ha la ricerca istantanea e i filtri per argomento. Non invia
+dati all'esterno e non sostituisce il manuale di autocontrollo del locale.
+
+### Anagrafica (admin)
+
+- **Zone**: aggiungi, rinomina, elimina (solo se non hanno più
+  apparecchi).
+- **Apparecchiature**: nome, zona, range min/max; si possono disattivare
+  senza perdere lo storico.
+- **Mansioni di pulizia**: zona, frequenza, prodotto, tempo di posa, DPI;
+  attiva/disattiva.
+- **Fornitori**: ragione sociale, P.IVA, telefono, email, prodotti forniti.
+- **Moduli attivi**: vedi [Piani](#piani-base--pro-e-moduli-attivi).
+- **Backup**: scarica in un unico JSON tutte le collection, da archiviare
+  o consegnare al consulente HACCP.
+
+### Profilo
+
+Nome, ruolo e **firma** (immagine PNG caricata su Cloudinary) usata nei
+report.
+
+### Dati demo (admin)
+
+Genera in un tap letture di temperatura e pulizie **fittizie ma plausibili**
+(valori vicini al centro del range, qualche fuori range con nota) su un
+periodo scelto, per demo e test. Le voci sono marcate `source: "demo"`,
+non finiscono mai nei PDF e si rimuovono in blocco.
+
+### Offline
+
+Firestore con **cache locale persistente**: una registrazione fatta con la
+rete instabile in cucina non va persa e si sincronizza da sola. Gli id dei
+documenti sono generati in locale, così i moduli non restano mai bloccati
+ad aspettare il server.
+
+---
+
+## Ruoli e permessi
+
+| | Operatore | Admin |
+|---|---|---|
+| Temperature, pulizie, tutti i registri, produzioni, lotti, guida, profilo | ✓ | ✓ |
+| Anagrafica (zone, apparecchi, mansioni, fornitori, moduli, backup) | | ✓ |
+| Ricette | | ✓ |
+| Report PDF | | ✓ |
+| Dati demo | | ✓ |
+
+Gli account si creano a mano: non esiste l'autoregistrazione pubblica. Un
+documento `staff/{uid}` assegna il ruolo. Un account senza ruolo vede un
+messaggio dedicato invece dell'app.
+
+## Piani Base / Pro e moduli attivi
+
+Ogni registro appartiene a un piano (`plan` in `src/registers.js`). In
+**Anagrafica → Moduli attivi** l'admin accende o spegne i singoli registri.
+Uno spento sparisce dalla dashboard, ma le voci già registrate restano nei
+report. Serve sia a proporre il prodotto in due piani commerciali, sia a
+nascondere ciò che un locale non usa (es. niente friggitrice, niente
+registro olio). Un modulo mai configurato è attivo.
+
+---
+
+## Interfaccia e tema
+
+Lo stesso tema **Essenziale** del menù digitale, perché chi passa dalla
+cassa al tablet HACCP si ritrovi a casa:
+
+- **sfondo bianco**, testo quasi nero, un solo colore d'accento
+  terracotta, font **Roboto**;
+- palette costruita sulla regola **60-30-10** (bianco dominante, grigi
+  neutri per testo e filetti, un accento) e verificata **WCAG 2.1 AA** sul
+  bianco: testo 17:1, testo secondario 7:1, accento `#A14A22` 6:1;
+- **colori di stato fissi**, identici a quelli della cassa (`STATUS`: ok,
+  attesa, pericolo, info, neutro) e **sempre accompagnati da un testo**;
+- bersagli touch **≥ 48px**, campi alti 44px, filtri a "pillole";
+- **modalità scura** automatica (preferenza di sistema), in grigi neutri
+  per le cucine poco illuminate a fine servizio;
+- `prefers-reduced-motion` rispettato, focus da tastiera visibile.
+
+Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
+`TYPE`, `SPACE`, `Field` (etichetta collegata via `htmlFor`),
+`PrimaryButton`, `StatusPill`, `Chip`, `TopBar`, `EmptyState`.
+
+## Principi di progettazione
+
+1. **Il registro non nasconde nulla**: un valore fuori limite si registra
+   sempre, insieme all'azione correttiva.
+2. **Le pulizie non puniscono**: si registra ciò che è stato fatto, mai ciò
+   che manca.
+3. **La firma non compila al posto tuo**: compare solo sulle voci del suo
+   autore, con data e ora reali.
+4. **Nulla si cancella dalla storia**: lotti chiusi e non cancellati, non
+   conformità chiuse e non modificate, apparecchi disattivati e non
+   eliminati.
+5. **Funziona senza rete**: nessuna attesa del server per compilare.
+6. **Dati, non schermate**: i registri sono definizioni dichiarative.
+
+## Stack
+
+- **React 18** + **Vite 5**, JavaScript (niente TypeScript), stili inline
+  con variabili CSS: nessun framework CSS, nessun router (hook
+  `useUrlState`).
+- **Firebase Authentication** (email/password) e **Cloud Firestore** con
+  cache persistente offline.
+- **Cloudinary** per le immagini delle firme (upload unsigned lato client).
+- **lucide-react** per le icone.
+- **Playwright** per i test E2E, contro l'**emulatore Firebase in Docker**.
+- **ESLint 9**.
+
+## Modello dati (Firestore)
+
+| Collection | Contenuto |
+|---|---|
+| `staff/{uid}` | `name`, `role` (`admin` / `operatore`), `signatureUrl` |
+| `zones` | `name`, `order` |
+| `equipment` | `name`, `zoneId`, `tMin`, `tMax`, `active` |
+| `temperatureLogs` | `equipmentId`, `zoneId`, `value`, `slot`, `outOfRange`, `correctiveNote`, `source` (`manual` / `sensor` / `demo`), `userId`, `userName`, `createdAt` |
+| `cleaningTasks` | `name`, `zoneId`, `frequency`, `product`, `dwellTime`, `ppe`, `active` |
+| `cleaningLogs` | `taskId`, `taskName`, `zoneId`, `userId`, `userName`, `createdAt` (`source: "demo"` solo per i dati demo) |
+| `registerEntries` | `registerType` (id in `registers.js`, oppure `produzione`), `values` (campi del modulo), `nonConforming`, `reasons[]`, `correctiveNote`, `lotId`, `source`, `userId`, `userName`, `createdAt`; per le non conformità anche `closedBy`, `closedAt` |
+| `suppliers` | `name`, `vat`, `phone`, `email`, `products`, `active` |
+| `lots` | `origin` (`ingresso` / `produzione`), `code`, `product`, `supplierId`, `recipeId`, `expiry` (`AAAA-MM-GG`), `quantity`, `status` (`disponibile` / `esaurito` / `smaltito`), `ingredientLotIds[]`, `ingredients[]`, `allergens[]`, `storage`, `registerEntryId`, `userName`, `createdAt` |
+| `recipes` | `name`, `ingredients[]`, `allergens[]`, `shelfLifeDays`, `storage` |
+| `settings/modules` | `{ <registroId>: boolean }` |
+
+Le regole sono in `firestore.rules`; gli indici compositi (report filtrati
+per zona o apparecchio, storico per registro) in `firestore.indexes.json`.
+
+## Struttura del progetto
 
 ```
+src/
+  App.jsx                 # login/ruoli, dashboard con avvisi, routing via URL
+  shared.jsx              # tema (token, STATUS), componenti UI, formattazione
+  staff-shared.jsx        # sessione, login, ruoli
+  TemperatureCheck.jsx    # registro temperature
+  CleaningPlan.jsx        # piano di pulizia
+  registers.js            # catalogo dichiarativo dei registri a modulo + regole di conformità
+  RegisterView.jsx        # modulo + storico generati dalla definizione
+  Production.jsx          # produzioni da ricetta (FEFO) + etichetta
+  Traceability.jsx        # lotti, scadenze, tracciabilità a monte/valle
+  Recipes.jsx             # ricette e allergeni (admin)
+  Label.jsx               # etichetta stampabile (?print=label)
+  Report.jsx, PrintReport.jsx  # esportazione PDF (?print=1)
+  Guide.jsx               # guida HACCP consultabile
+  Admin.jsx               # anagrafica, fornitori, moduli, backup
+  Profile.jsx             # firma
+  DemoData.jsx            # dati demo (admin)
+  zones.js, equipment.js, temperatureLogs.js, cleaningTasks.js, cleaningLogs.js,
+  registerEntries.js, suppliers.js, lots.js, recipes.js, productions.js,
+  labels.js, settings.js, backup.js, demoData.js, staffProfile.js  # data layer
+  firebase-db.js, firebase-auth.js, cloudinary.js                  # client dei servizi
+scripts/  seed-emulator.js (dati demo), export-seed-data.sh
+tests/    spec Playwright + helper e pulizia dati
+```
+
+---
+
+## Provarla in locale (nessuna credenziale reale)
+
+Richiede Node 20+ e Docker.
+
+```bash
 npm install
-npm run dev:local     # avvia emulatore + seed demo + dev server
+npm run dev:local     # avvia emulatore (Docker) + dati demo + dev server
 ```
 
-Per collegarsi a un vero progetto Firebase, copia `.env.example` in `.env` e
-compila i valori (console Firebase del progetto HACCP), poi `npm run dev`.
+Account dell'emulatore (validi solo in locale):
+
+| Ruolo | Email | Password |
+|---|---|---|
+| Admin | `admin@test.local` | `Test1234!` |
+| Operatore | `operatore@test.local` | `Test1234!` |
+
+I dati demo comprendono 3 zone, 3 apparecchi, 2 mansioni di pulizia, 2
+fornitori, 3 lotti (uno in scadenza tra 2 giorni, per vedere l'avviso) e
+la ricetta "Ragù di carne". Per popolare anche lo storico delle
+temperature e delle pulizie: **Dati demo** dalla dashboard admin.
+
+Per collegarsi a un progetto Firebase reale: copia `.env.example` in
+`.env`, compila i valori e usa `npm run dev`.
+
+| Comando | Cosa fa |
+|---|---|
+| `npm run dev` | dev server contro il progetto Firebase di `.env` |
+| `npm run dev:local` | emulatore + seed + dev server, senza `.env` |
+| `npm run build` | build di produzione in `dist/` |
+| `npm run lint` | ESLint |
+| `npm run test:e2e` | suite Playwright completa (avvia, popola e spegne l'emulatore) |
+| `npm run test:e2e:ui` | Playwright in modalità interattiva |
+| `npm run emulators:up` / `emulators:down` | avvia (ricostruendo l'immagine con le regole aggiornate) / ferma l'emulatore |
+| `npm run seed:emulator` | ripopola l'emulatore (idempotente) |
 
 ## Test
 
-```
-npm run test:e2e       # headless, avvia/seed/spegne l'emulatore da solo
-npm run test:e2e:ui    # modalità interattiva
-```
+24 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
+progetto reale:
 
-Vedi [CLAUDE.md](./CLAUDE.md) per le regole di contract testing di questo
-repo (stesse del progetto gemello).
+| Spec | Copre |
+|---|---|
+| `auth-login` | login, errori, account senza ruolo |
+| `admin-anagrafica` | zona + apparecchio |
+| `temperature-check` | lettura in range, fuori range con nota obbligatoria |
+| `cleaning-plan` | prodotto/posa/DPI, "Fatto", nessun linguaggio di ritardo |
+| `registers` | cottura conforme, non conforme con azione correttiva e filtro, campi obbligatori, non conformità aperta → avviso in dashboard → chiusura |
+| `traceability` | accettazione → lotto ricercabile con fornitore, merce respinta fuori magazzino, ricerca per fornitore e nessun risultato, avviso scadenze → filtro, produzione FEFO → storico → etichetta con allergeni → tracciabilità a valle e a monte |
+| `admin-modules` | fornitore → accettazione, ricetta con validazione e allergeni → produzioni, moduli on/off in dashboard, backup JSON, PDF con registri a modulo, guida |
+| `report-export` | PDF con temperature, pulizie e firma |
+| `demo-data` | generazione e rimozione in blocco dei dati demo |
+
+Regole di contract testing del repo: [CLAUDE.md](./CLAUDE.md).
+
+---
+
+## Ecosistema e infrastruttura
+
+| | Menù digitale e cassa | HACCP Control |
+|---|---|---|
+| Pubblico | clienti (menù) + staff | solo staff |
+| Stack | React + Vite + Firebase | React + Vite + Firebase |
+| Tema | temi selezionabili, "Essenziale" in uso | "Essenziale" |
+| Progetto Firebase | dedicato | **dedicato** |
+| Deploy | GitHub Actions su push a `main` | manuale (vedi sotto) |
+
+I **progetti Firebase sono separati** di proposito: una regola sbagliata o
+un incidente in uno non può mai toccare l'altro, e i due prodotti restano
+deployabili e vendibili separatamente. Gli account staff vanno creati in
+entrambi, con le stesse credenziali per comodità.
 
 ## Deploy
 
-Nessuna pipeline CI/CD ancora configurata in questo repo (a differenza del
-menù digitale, che deploya automaticamente su push a `main` — vedi il suo
-`.github/workflows/firebase-hosting-merge.yml`). Prima del primo deploy:
+Non c'è ancora una pipeline CI/CD. Prima del primo deploy:
 
-1. Crea un progetto Firebase dedicato (console Firebase), abilita
-   Authentication (email/password) e Firestore.
-2. Aggiorna `.firebaserc` con l'id del progetto reale.
-3. `firebase deploy --only firestore:rules,firestore:indexes,hosting`
-   (richiede Firebase CLI autenticato in locale — non eseguibile da qui).
-4. Crea a mano gli account staff reali in Authentication + i relativi
-   documenti `staff/{uid}` in Firestore (stesso meccanismo del menù
-   digitale: nessuna auto-registrazione pubblica).
+1. crea un progetto Firebase dedicato e abilita Authentication
+   (email/password) e Firestore;
+2. aggiorna `.firebaserc` con l'id reale;
+3. `firebase deploy --only firestore:rules,firestore:indexes,hosting`:
+   regole **e** indici, perché un indice mancante fa fallire in silenzio i
+   report filtrati e lo storico dei registri;
+4. crea gli account in Authentication e i documenti `staff/{uid}` con il
+   ruolo.

@@ -2,7 +2,7 @@
 // arriva (vedi StaffHome.jsx), ma le regole Firestore non impongono questo
 // confine (§ firestore.rules) — è la UI a farlo, come nel resto del progetto.
 import React, { useState, useEffect } from "react";
-import { Plus, Trash2, Snowflake, Pencil, X, Check, SprayCan } from "lucide-react";
+import { Plus, Trash2, Snowflake, Pencil, X, Check, SprayCan, Truck, Download } from "lucide-react";
 import {
   TopBar, Field, TextInput, Select, PrimaryButton, SecondaryButton, IconButton, EmptyState, TYPE, SPACE,
 } from "./shared";
@@ -13,6 +13,10 @@ import {
 import {
   subscribeCleaningTasks, createCleaningTask, updateCleaningTask, setCleaningTaskActive, deleteCleaningTask, FREQUENCIES,
 } from "./cleaningTasks";
+import { subscribeSuppliers, createSupplier, updateSupplier, deleteSupplier } from "./suppliers";
+import { subscribeModules, setModuleEnabled, isModuleEnabled } from "./settings";
+import { REGISTERS, PLANS } from "./registers";
+import { buildBackup, downloadJson } from "./backup";
 
 function ZoneRow({ zone, equipmentCount, onRename, onDelete }) {
   const [editing, setEditing] = useState(false);
@@ -67,7 +71,7 @@ function ZonesPanel({ zones, equipmentList }) {
 
   return (
     <div className="hc-card" style={{ padding: SPACE.lg }}>
-      <div style={{ fontSize: TYPE.lead, fontWeight: 700, marginBottom: SPACE.md }}>Zone</div>
+      <div className="hc-display" style={{ fontSize: TYPE.lead + 1, marginBottom: SPACE.md }}>Zone</div>
       {zones.length === 0 ? (
         <EmptyState title="Nessuna zona configurata" message="Aggiungine una qui sotto per iniziare (es. Cucina, Bar, Magazzino)." />
       ) : (
@@ -163,7 +167,7 @@ function EquipmentPanel({ zones, equipmentList }) {
   return (
     <div className="hc-card" style={{ padding: SPACE.lg }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: SPACE.md }}>
-        <span style={{ fontSize: TYPE.lead, fontWeight: 700 }}>Apparecchiature</span>
+        <span className="hc-display" style={{ fontSize: TYPE.lead + 1 }}>Apparecchiature</span>
         {!adding && zones.length > 0 && (
           <SecondaryButton onClick={() => setAdding(true)}><Plus size={15} /> Nuovo</SecondaryButton>
         )}
@@ -283,7 +287,7 @@ function CleaningTasksPanel({ zones, tasks }) {
   return (
     <div className="hc-card" style={{ padding: SPACE.lg }}>
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: SPACE.md }}>
-        <span style={{ fontSize: TYPE.lead, fontWeight: 700 }}>Piano di pulizia</span>
+        <span className="hc-display" style={{ fontSize: TYPE.lead + 1 }}>Piano di pulizia</span>
         {!adding && zones.length > 0 && (
           <SecondaryButton onClick={() => setAdding(true)}><Plus size={15} /> Nuova mansione</SecondaryButton>
         )}
@@ -329,14 +333,155 @@ function CleaningTasksPanel({ zones, tasks }) {
   );
 }
 
+const EMPTY_SUPPLIER_FORM = { name: "", vat: "", phone: "", email: "", products: "" };
+
+function SupplierForm({ initial, onSubmit, onCancel }) {
+  const [form, setForm] = useState(initial || EMPTY_SUPPLIER_FORM);
+  const submit = (e) => {
+    e.preventDefault();
+    if (!form.name.trim()) return;
+    onSubmit(form);
+  };
+  return (
+    <form onSubmit={submit} className="hc-card" style={{ padding: SPACE.lg, marginBottom: SPACE.lg }} aria-label="Fornitore">
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", columnGap: SPACE.md }}>
+        <Field label="Ragione sociale">
+          <TextInput value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Caseificio Aspromonte" autoFocus />
+        </Field>
+        <Field label="Partita IVA">
+          <TextInput value={form.vat} onChange={(e) => setForm({ ...form, vat: e.target.value })} />
+        </Field>
+        <Field label="Telefono">
+          <TextInput value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} />
+        </Field>
+        <Field label="Email">
+          <TextInput type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
+        </Field>
+        <Field label="Prodotti forniti">
+          <TextInput value={form.products} onChange={(e) => setForm({ ...form, products: e.target.value })} placeholder="Latticini" />
+        </Field>
+      </div>
+      <div style={{ display: "flex", gap: SPACE.sm }}>
+        <PrimaryButton type="submit">Salva</PrimaryButton>
+        {onCancel && <SecondaryButton type="button" onClick={onCancel}>Annulla</SecondaryButton>}
+      </div>
+    </form>
+  );
+}
+
+function SuppliersPanel({ suppliers }) {
+  const [adding, setAdding] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  return (
+    <div className="hc-card" style={{ padding: SPACE.lg }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: SPACE.md }}>
+        <span className="hc-display" style={{ fontSize: TYPE.lead + 1 }}>Fornitori</span>
+        {!adding && <SecondaryButton onClick={() => setAdding(true)}><Plus size={15} /> Nuovo fornitore</SecondaryButton>}
+      </div>
+      {adding && <SupplierForm onSubmit={async (v) => { await createSupplier(v); setAdding(false); }} onCancel={() => setAdding(false)} />}
+      {suppliers.length === 0 && !adding ? (
+        <EmptyState title="Nessun fornitore" message="Servono per l'Accettazione merce e la tracciabilità dei lotti." />
+      ) : (
+        <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
+          {suppliers.map((s) => (
+            editingId === s.id ? (
+              <SupplierForm key={s.id} initial={{ ...EMPTY_SUPPLIER_FORM, ...s }} onSubmit={async (v) => {
+                await updateSupplier(s.id, { name: v.name.trim(), vat: v.vat, phone: v.phone, email: v.email, products: v.products });
+                setEditingId(null);
+              }} onCancel={() => setEditingId(null)} />
+            ) : (
+              <div key={s.id} className="hc-row" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, padding: "10px 12px", borderRadius: 6 }}>
+                <Truck size={16} color="var(--accent)" style={{ flexShrink: 0 }} />
+                <div style={{ flex: 1, minWidth: 0 }}>
+                  <div style={{ fontSize: TYPE.body, fontWeight: 600 }}>{s.name}</div>
+                  <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>
+                    {[s.products, s.vat && `P.IVA ${s.vat}`, s.phone, s.email].filter(Boolean).join(" · ") || "—"}
+                  </div>
+                </div>
+                <IconButton onClick={() => setEditingId(s.id)} aria-label={`Modifica ${s.name}`}><Pencil size={14} /></IconButton>
+                <IconButton onClick={() => { if (window.confirm(`Eliminare il fornitore "${s.name}"?`)) deleteSupplier(s.id); }} aria-label={`Elimina ${s.name}`}><Trash2 size={14} /></IconButton>
+              </div>
+            )
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// Moduli attivi: quali registri compaiono nella dashboard. Raggruppati per
+// piano (Base/Pro) così si vede subito cosa include ciascuno.
+function ModulesPanel({ modules: remote }) {
+  // Stato locale ottimistico: la spunta cambia subito al tocco, senza
+  // aspettare il giro dal server (né restare bloccata se si è offline).
+  const [local, setLocal] = useState({});
+  const modules = { ...remote, ...local };
+  const toggle = (id, enabled) => {
+    setLocal((m) => ({ ...m, [id]: enabled }));
+    setModuleEnabled(id, enabled).catch((err) => console.error("[admin] Salvataggio moduli non riuscito:", err));
+  };
+  return (
+    <div className="hc-card" style={{ padding: SPACE.lg }}>
+      <div className="hc-display" style={{ fontSize: TYPE.lead + 1, marginBottom: SPACE.xs }}>Moduli attivi</div>
+      <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)", marginBottom: SPACE.md }}>
+        Nascondi i registri che il locale non usa. Le voci già registrate restano nei report.
+      </div>
+      {Object.values(PLANS).map((plan) => (
+        <div key={plan.id} style={{ marginBottom: SPACE.md }}>
+          <div style={{ fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 4 }}>Piano {plan.label}</div>
+          {REGISTERS.filter((r) => r.plan === plan.id).map((r) => (
+            <label key={r.id} className="hc-row" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minHeight: 44, padding: "0 8px", borderRadius: 6, cursor: "pointer", fontSize: TYPE.body }}>
+              <input type="checkbox" checked={isModuleEnabled(modules, r.id)} onChange={(e) => toggle(r.id, e.target.checked)} style={{ width: 20, height: 20 }} />
+              <span style={{ flex: 1 }}>{r.label}</span>
+              <span style={{ fontSize: TYPE.tiny, color: "var(--ink-soft)" }}>{isModuleEnabled(modules, r.id) ? "Attivo" : "Nascosto"}</span>
+            </label>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BackupPanel() {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const run = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      const data = await buildBackup();
+      downloadJson(data, `haccp-backup-${new Date().toISOString().slice(0, 10)}.json`);
+    } catch (err) {
+      console.error("[admin] Backup non riuscito:", err);
+      setError("Backup non riuscito. Riprova.");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="hc-card" style={{ padding: SPACE.lg }}>
+      <div className="hc-display" style={{ fontSize: TYPE.lead + 1, marginBottom: SPACE.xs }}>Backup</div>
+      <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)", marginBottom: SPACE.md }}>
+        I dati sono già salvati in cloud. Qui scarichi una copia completa in JSON da archiviare o dare al consulente.
+      </div>
+      <SecondaryButton onClick={run} disabled={busy}><Download size={15} /> {busy ? "Preparazione…" : "Scarica backup completo"}</SecondaryButton>
+      {error && <div role="alert" style={{ color: "var(--danger)", fontSize: TYPE.small, marginTop: SPACE.sm }}>{error}</div>}
+    </div>
+  );
+}
+
 export default function Admin({ onBack }) {
   const [zones, setZones] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
   const [cleaningTasks, setCleaningTasks] = useState([]);
+  const [suppliers, setSuppliers] = useState([]);
+  const [modules, setModules] = useState({});
 
   useEffect(() => subscribeZones(setZones, (err) => console.error("[admin] Errore lettura zone:", err)), []);
   useEffect(() => subscribeEquipment(setEquipmentList, (err) => console.error("[admin] Errore lettura apparecchiature:", err)), []);
   useEffect(() => subscribeCleaningTasks(setCleaningTasks, (err) => console.error("[admin] Errore lettura piano pulizie:", err)), []);
+  useEffect(() => subscribeSuppliers(setSuppliers, (err) => console.error("[admin] Errore lettura fornitori:", err)), []);
+  useEffect(() => subscribeModules(setModules, (err) => console.error("[admin] Errore lettura moduli:", err)), []);
 
   return (
     <div className="hc-root">
@@ -345,6 +490,9 @@ export default function Admin({ onBack }) {
         <ZonesPanel zones={zones} equipmentList={equipmentList} />
         <EquipmentPanel zones={zones} equipmentList={equipmentList} />
         <CleaningTasksPanel zones={zones} tasks={cleaningTasks} />
+        <SuppliersPanel suppliers={suppliers} />
+        <ModulesPanel modules={modules} />
+        <BackupPanel />
       </div>
     </div>
   );

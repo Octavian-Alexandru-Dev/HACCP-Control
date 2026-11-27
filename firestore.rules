@@ -41,6 +41,35 @@ service cloud.firestore {
       allow read, write: if request.auth != null;
     }
 
+    // Voci dei registri a modulo (cotture, abbattimento, accettazione
+    // merce, non conformità, …) e produzioni — una collection unica con
+    // `registerType`, vedi src/registerEntries.js e src/registers.js.
+    match /registerEntries/{entryId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Anagrafica fornitori (Accettazione merce, tracciabilità).
+    match /suppliers/{supplierId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Magazzino lotti: ingresso merce e produzioni interne, base di
+    // scadenze e tracciabilità. Mai cancellati, solo chiusi (esaurito /
+    // smaltito) — la delete resta comunque permessa all'admin dalla console.
+    match /lots/{lotId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Ricette / schede di produzione (ingredienti, allergeni, durata).
+    match /recipes/{recipeId} {
+      allow read, write: if request.auth != null;
+    }
+
+    // Impostazioni del locale (settings/modules: registri attivi).
+    match /settings/{settingId} {
+      allow read, write: if request.auth != null;
+    }
+
     // Tutto il resto è bloccato per sicurezza.
     match /{document=**} {
       allow read, write: if false;

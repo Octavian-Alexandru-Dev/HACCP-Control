@@ -11,3 +11,9 @@ export const TEST_NO_ROLE = { email: "norole@test.local", password: "Test1234!" 
 export const ZONE_CUCINA = "Cucina";
 export const EQUIPMENT_FRIGO_CARNI = "Frigo carni";
 export const CLEANING_TASK_BANCO = "Sanificazione banco lavoro";
+
+// Anagrafica di tracciabilità seminata da scripts/seed-emulator.js.
+export const SUPPLIER_CASEIFICIO = "Caseificio Aspromonte";
+export const LOT_MOZZARELLA = { code: "MZ-2411", product: "Mozzarella fior di latte" }; // scade tra 2 giorni
+export const LOT_MACINATO = { code: "CM-7781", product: "Carne macinata" };
+export const RECIPE_RAGU = "Ragù di carne";

@@ -44,3 +44,11 @@ export const deleteTestCleaningTaskByName = (name) => deleteWhere("cleaningTasks
 // per source (senza vincolare a un RUN_ID) è sicuro anche in parallelo.
 export const deleteDemoTemperatureLogs = () => deleteWhere("temperatureLogs", "source", "demo");
 export const deleteDemoCleaningLogs = () => deleteWhere("cleaningLogs", "source", "demo");
+
+// Moduli aggiunti con i registri a modulo / tracciabilità: ogni test usa
+// nomi con un RUN_ID casuale e li rimuove in afterEach.
+export const deleteTestRegisterEntriesByProduct = (product) => deleteWhere("registerEntries", "values.product", product);
+export const deleteTestRegisterEntriesByField = (field, value) => deleteWhere("registerEntries", `values.${field}`, value);
+export const deleteTestLotsByProduct = (product) => deleteWhere("lots", "product", product);
+export const deleteTestSupplierByName = (name) => deleteWhere("suppliers", "name", name);
+export const deleteTestRecipeByName = (name) => deleteWhere("recipes", "name", name);

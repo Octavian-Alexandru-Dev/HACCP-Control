@@ -8,7 +8,9 @@ TypeScript).
 
 Dopo aver implementato o modificato una feature UI (`TemperatureCheck.jsx`,
 `CleaningPlan.jsx`, `Admin.jsx`, `Report.jsx`, `PrintReport.jsx`,
-`Profile.jsx`, `shared.jsx`, `staff-shared.jsx`, `App.jsx`), verifica tu
+`Profile.jsx`, `shared.jsx`, `staff-shared.jsx`, `App.jsx`,
+`RegisterView.jsx`, `Production.jsx`, `Traceability.jsx`, `Recipes.jsx`,
+`Label.jsx`, `Guide.jsx`, `DemoData.jsx`), verifica tu
 stesso prima di considerare il lavoro concluso:
 
 ```
@@ -39,11 +41,21 @@ Note:
   durante i test tra un test e l'altro nello stesso run (isolamento in
   parallelo, `fullyParallel: true`); l'intero emulatore viene comunque
   distrutto a fine run.
-- Alla prima generazione di questo repo, la suite è stata scritta e
-  verificata con `npm run lint` + `npm run build` (entrambi puliti), ma
-  **non è stata eseguita** con `npm run test:e2e`: l'ambiente in cui è stata
-  creata non aveva un demone Docker attivo. Eseguila alla prima occasione
-  reale prima di fare affidamento sui contract test.
+- `tests/registers.spec.js` / `tests/traceability.spec.js` /
+  `tests/admin-modules.spec.js` coprono i registri a modulo (conformità,
+  blocco soft, campi obbligatori, non conformità aperta/chiusa), accettazione
+  merce → lotti → scadenze → produzioni → etichetta → tracciabilità, e
+  fornitori/ricette/moduli/backup/report/guida.
+- `npm run emulators:up` ricostruisce l'immagine (`--build`): le regole
+  Firestore sono copiate nell'immagine, quindi senza rebuild una regola
+  nuova risulta negata nell'emulatore (`PERMISSION_DENIED` nel seed).
+- Gli import lazy in `App.jsx` hanno l'estensione esplicita (`.jsx`): su
+  macOS il filesystem non distingue maiuscole/minuscole e
+  `import("./DemoData")` risolveva su `demoData.js` (pagina bianca).
+- Le scritture dei moduli non si attendono (`recordRegisterEntry`,
+  `createLot`, `recordProduction` restituiscono `{ id, saved }`): con la
+  cache offline la promessa si risolve solo alla conferma del server.
+  Non reintrodurre `await` prima di svuotare un modulo.
 - Quando aggiungi una nuova feature UI, aggiungi o estendi uno spec in
   `tests/` accanto ad essa.
 

@@ -13,7 +13,14 @@ import { subscribeZones } from "./zones";
 import { subscribeEquipment, equipmentByZone } from "./equipment";
 import { fetchLogsInRange, startOfDay, endOfDay } from "./temperatureLogs";
 import { fetchCleaningLogsInRange } from "./cleaningLogs";
+import { fetchEntriesInRange } from "./registerEntries";
+import { REGISTERS } from "./registers";
+import { fetchSupplierNames } from "./suppliers";
 import { fetchSignatures } from "./staffProfile";
+
+// Registri a modulo esportabili (registers.js) + le Produzioni, che usano
+// la stessa collection con una forma propria (productions.js).
+const REPORTABLE_REGISTERS = [...REGISTERS.map((r) => ({ id: r.id, label: r.label })), { id: "produzione", label: "Produzioni" }];
 
 const STORAGE_KEY = "hc-report-payload";
 
@@ -37,6 +44,8 @@ export default function Report({ onBack }) {
   const [equipmentId, setEquipmentId] = useState("all");
   const [includeTemperature, setIncludeTemperature] = useState(true);
   const [includeCleaning, setIncludeCleaning] = useState(true);
+  const [registerTypes, setRegisterTypes] = useState(() => REPORTABLE_REGISTERS.map((r) => r.id));
+  const toggleRegister = (id) => setRegisterTypes((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -57,7 +66,7 @@ export default function Report({ onBack }) {
 
   const generate = async () => {
     setError("");
-    if (!includeTemperature && !includeCleaning) {
+    if (!includeTemperature && !includeCleaning && registerTypes.length === 0) {
       setError("Scegli almeno un tipo di dato da includere.");
       return;
     }
@@ -77,13 +86,18 @@ export default function Report({ onBack }) {
         includeTemperature ? fetchLogsInRange({ from: fromDate, to: toDate, zoneId: zoneFilter, equipmentId: equipmentFilter }) : [],
         includeCleaning ? fetchCleaningLogsInRange({ from: fromDate, to: toDate, zoneId: zoneFilter }) : [],
       ]);
+      // I registri a modulo non hanno zona/apparecchio: il filtro per zona
+      // vale solo per temperature e pulizie, il periodo vale per tutti.
+      const registerEntries = registerTypes.length > 0
+        ? (await fetchEntriesInRange({ from: fromDate, to: toDate, registerTypes })).filter((e) => e.source !== "demo")
+        : [];
       // Mai dati fittizi (source: "demo", vedi demoData.js) in un documento
       // pensato per un'ispezione ASL, anche se generati nello stesso
       // intervallo di date richiesto qui.
       const temperatureLogs = temperatureLogsRaw.filter((l) => l.source !== "demo");
       const cleaningLogs = cleaningLogsRaw.filter((l) => l.source !== "demo");
 
-      const allUserIds = [...temperatureLogs, ...cleaningLogs].map((l) => l.userId).filter(Boolean);
+      const allUserIds = [...temperatureLogs, ...cleaningLogs, ...registerEntries].map((l) => l.userId).filter(Boolean);
       const signatures = await fetchSignatures(allUserIds);
 
       const equipmentNames = Object.fromEntries(equipmentList.map((e) => [e.id, e.name]));
@@ -97,6 +111,9 @@ export default function Report({ onBack }) {
         equipmentLabel: equipmentId === "all" ? "Tutte le apparecchiature" : equipmentName(equipmentId),
         temperatureLogs: includeTemperature ? temperatureLogs.map((l) => ({ ...l, equipmentName: equipmentNames[l.equipmentId] || "—", zoneName: zoneNames[l.zoneId] || "—" })) : null,
         cleaningLogs: includeCleaning ? cleaningLogs.map((l) => ({ ...l, zoneName: zoneNames[l.zoneId] || "—" })) : null,
+        registerTypes,
+        registerEntries,
+        suppliers: await fetchSupplierNames(registerEntries),
         signatures,
       };
 
@@ -145,6 +162,15 @@ export default function Report({ onBack }) {
               <input type="checkbox" checked={includeCleaning} onChange={(e) => setIncludeCleaning(e.target.checked)} />
               Piano di pulizia
             </label>
+            <div style={{ fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)", margin: `${SPACE.sm}px 0 2px` }}>
+              Altri registri
+            </div>
+            {REPORTABLE_REGISTERS.map((r) => (
+              <label key={r.id} style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.body, cursor: "pointer", minHeight: 32 }}>
+                <input type="checkbox" checked={registerTypes.includes(r.id)} onChange={() => toggleRegister(r.id)} />
+                {r.label}
+              </label>
+            ))}
           </div>
 
           {error && (

@@ -10,6 +10,56 @@
 // non modificabili da questa schermata).
 import React, { useState, useEffect } from "react";
 import { formatDate, formatTime, formatTemperature } from "./shared";
+import { registerById, displayValue } from "./registers";
+
+const REGISTER_LABELS = { produzione: "Produzioni" };
+
+// Tabella generica di un registro a modulo: una colonna per campo
+// dichiarato in registers.js, più esito/azione correttiva e firma.
+function RegisterTable({ type, entries, suppliers, signatures }) {
+  const register = registerById(type);
+  const title = register?.label || REGISTER_LABELS[type] || type;
+  const columns = register
+    ? register.fields.map((f) => ({ key: f.key, label: f.label.replace(/ \(.*\)$/, ""), render: (v) => displayValue(f, v[f.key], { suppliers }) }))
+    : [
+        { key: "product", label: "Prodotto", render: (v) => v.product },
+        { key: "lot", label: "Lotto", render: (v) => v.lot },
+        { key: "quantity", label: "Quantità", render: (v) => v.quantity || "—" },
+        { key: "expiry", label: "Scadenza", render: (v) => displayValue({ type: "date" }, v.expiry) },
+        { key: "ingredients", label: "Ingredienti (lotto)", render: (v) => (v.ingredients || []).map((i) => `${i.name}${i.lotCode ? ` (${i.lotCode})` : ""}`).join(", ") || "—" },
+      ];
+  return (
+    <section className="hc-print-section">
+      <h2>{title}</h2>
+      {entries.length === 0 ? (
+        <p className="hc-print-empty">Nessuna registrazione nel periodo selezionato.</p>
+      ) : (
+        <table>
+          <thead>
+            <tr>
+              <th>Data</th><th>Ora</th>
+              {columns.map((c) => <th key={c.key}>{c.label}</th>)}
+              {register && <th>Esito</th>}
+              <th>Operatore</th><th>Firma</th>
+            </tr>
+          </thead>
+          <tbody>
+            {entries.map((e) => (
+              <tr key={e.id} className={e.nonConforming ? "hc-print-row-alert" : ""}>
+                <td>{formatDate(e.createdAt)}</td>
+                <td>{formatTime(e.createdAt)}</td>
+                {columns.map((c) => <td key={c.key}>{c.render(e.values || {})}</td>)}
+                {register && <td>{e.nonConforming ? `Non conforme: ${(e.reasons || []).join(", ")}. Azione: ${e.correctiveNote}` : "Conforme"}</td>}
+                <td>{e.userName}</td>
+                <td><SignatureCell userId={e.userId} userName={e.userName} signatures={signatures} /></td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      )}
+    </section>
+  );
+}
 
 const STORAGE_KEY = "hc-report-payload";
 
@@ -136,6 +186,15 @@ export default function PrintReport() {
 
         <TemperatureTable logs={payload.temperatureLogs} signatures={payload.signatures} />
         <CleaningTable logs={payload.cleaningLogs} signatures={payload.signatures} />
+        {(payload.registerTypes || []).map((type) => (
+          <RegisterTable
+            key={type}
+            type={type}
+            entries={(payload.registerEntries || []).filter((e) => e.registerType === type)}
+            suppliers={payload.suppliers || []}
+            signatures={payload.signatures}
+          />
+        ))}
       </div>
     </>
   );
@@ -144,25 +203,25 @@ export default function PrintReport() {
 function PrintStyle() {
   return (
     <style>{`
-      body { margin: 0; background: #fff; color: #1B1F1C; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
+      body { margin: 0; background: #fff; color: #1B1F1C; font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }
       .hc-print-toolbar {
         position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between;
-        gap: 12px; padding: 10px 16px; background: #1F3D33; color: #fff; font-size: 13px;
+        gap: 12px; padding: 10px 16px; background: #1A1A1A; color: #fff; font-size: 13px;
       }
       .hc-print-toolbar button {
-        padding: 7px 14px; border: none; border-radius: 6px; background: #fff; color: #1F3D33;
+        padding: 7px 14px; border: none; border-radius: 6px; background: #fff; color: #1A1A1A;
         font-weight: 600; cursor: pointer; font-size: 13px;
       }
       .hc-print-page { max-width: 900px; margin: 0 auto; padding: 24px; }
-      .hc-print-header { border-bottom: 2px solid #1F3D33; padding-bottom: 12px; margin-bottom: 20px; }
-      .hc-print-title { font-size: 22px; font-weight: 800; color: #1F3D33; }
+      .hc-print-header { border-bottom: 2px solid #1A1A1A; padding-bottom: 12px; margin-bottom: 20px; }
+      .hc-print-title { font-size: 22px; font-weight: 700; color: #1A1A1A; }
       .hc-print-meta { font-size: 12px; color: #5B6660; margin-top: 2px; }
       .hc-print-section { margin-bottom: 28px; }
       .hc-print-section h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
       .hc-print-empty { font-size: 12px; color: #5B6660; }
       table { width: 100%; border-collapse: collapse; font-size: 11px; }
       th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #ddd; vertical-align: middle; }
-      th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; color: #5B6660; border-bottom: 1.5px solid #1F3D33; }
+      th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; color: #5B6660; border-bottom: 1.5px solid #1A1A1A; }
       .hc-print-row-alert td { font-weight: 600; }
       .hc-print-signature { height: 26px; display: flex; align-items: center; }
       .hc-print-signature img { max-height: 24px; max-width: 90px; }

@@ -32,6 +32,8 @@ test("genera un report PDF con le voci registrate nel periodo", async ({ page, c
 
   await expect(popup.getByText("Report HACCP")).toBeVisible({ timeout: 10_000 });
   await expect(popup.getByText(`${VALUE.replace(".", ",")} °C`)).toBeVisible();
-  await expect(popup.getByText(CLEANING_TASK_BANCO)).toBeVisible();
+  // .first(): cleaning-plan.spec.js segna la stessa mansione fatta nello
+  // stesso run in parallelo, quindi nel periodo può comparire più volte.
+  await expect(popup.getByText(CLEANING_TASK_BANCO).first()).toBeVisible();
   await expect(popup.getByText("Admin di test").first()).toBeVisible();
 });

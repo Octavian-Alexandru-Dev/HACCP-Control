@@ -1,10 +1,21 @@
-// Design tokens and small pieces shared across every screen. Deliberately a
-// single visual identity (unlike the digital menu's per-restaurant THEMES):
-// this is an internal compliance tool, not a customer-facing brand, so it
-// stays out of the way instead of asking for attention. Colors are exposed
-// as CSS custom properties (see GlobalStyle) so dark mode is a media query,
-// not a second copy of every value in JS.
-import React, { useState, useEffect, useCallback, useRef } from "react";
+// Design tokens and small pieces shared across every screen.
+//
+// Visual identity aligned with the sibling digital-menu project
+// (menu-masseria): same "Essenziale" theme the restaurant uses there
+// (white background, near-black ink, Roboto, a single warm accent), same
+// fixed STATUS colours and 48px touch targets of the till (src/TillUi.jsx).
+// The two apps are one ecosystem for the same restaurant, so staff moving
+// from the till to the HACCP tablet should feel at home.
+//
+// Palette built on the 60-30-10 rule (white dominant, neutral greys for
+// text and hairlines, one accent) and checked against WCAG 2.1 AA on
+// white: ink 17:1, ink-soft 7:1, accent #A14A22 6:1 (the menu's #B5602F
+// is 4.49:1, a hair under the 4.5:1 threshold for text, hence the slightly
+// deeper tone here). Dark mode is a neutral grey version of the same
+// palette, for kitchens with dim light at closing time.
+// Colors are exposed as CSS custom properties (see GlobalStyle) so dark mode
+// is a media query, not a second copy of every value in JS.
+import React, { useState, useEffect, useCallback, useRef, useId } from "react";
 import { ShieldCheck } from "lucide-react";
 
 export const TOKENS = {
@@ -22,6 +33,19 @@ export const TOKENS = {
   radius: "var(--radius)",
 };
 
+// Fixed status palette, identical to the till's STATUS (menu-masseria
+// src/TillUi.jsx): never tied to the theme and always paired with a label,
+// so a state is never communicated by colour alone.
+export const STATUS = {
+  idle: "#7d7d7d",
+  waiting: "#c77700",
+  ok: "#2e7d4f",
+  info: "#2f62a8",
+  danger: "#b03a2e",
+};
+
+export const TOUCH = 48;
+
 export const TYPE = {
   micro: 10, tiny: 11, small: 12.5, body: 14, bodyLg: 15,
   lead: 16, heading: 20, modalTitle: 22, display: 27,
@@ -29,57 +53,64 @@ export const TYPE = {
 
 export const SPACE = { xxs: 4, xs: 6, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 };
 
+export const FONT_BODY = "'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif";
+export const FONT_DISPLAY = FONT_BODY;
+
 // Neutral color for the loading screen shown before GlobalStyle's CSS
 // variables are guaranteed to be in the DOM.
-export const FALLBACK_STYLE = { color: "#3A3A3A", fontFamily: FONT_STACK(), background: "#F6F7F5" };
-
-function FONT_STACK() {
-  return "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
-}
+export const FALLBACK_STYLE = { color: "#1A1A1A", fontFamily: FONT_BODY, background: "#FFFFFF" };
 
 export function GlobalStyle() {
   return (
     <style>{`
       :root {
-        --bg: #F6F7F5;
-        --bg-alt: #ECEFEC;
+        --bg: #FFFFFF;
+        --bg-alt: #F5F5F4;
         --card: #FFFFFF;
-        --ink: #1B1F1C;
-        --ink-soft: #5B6660;
-        --line: rgba(27,31,28,0.14);
-        --primary: #1F3D33;
-        --primary-ink: #F6F7F5;
-        --accent: #2F7D5C;
-        --danger: #B3261E;
-        --danger-soft: #F6E4E2;
-        --radius: 10px;
+        --ink: #1A1A1A;
+        --ink-soft: #5F5F5F;
+        --line: rgba(0,0,0,0.12);
+        --primary: #1A1A1A;
+        --primary-ink: #FFFFFF;
+        --accent: #A14A22;
+        --danger: #b03a2e;
+        --danger-soft: #FBEAE7;
+        --warn: #9a5c00;
+        --warn-soft: #FBF1E0;
+        --ok: #2e7d4f;
+        --radius: 12px;
       }
       @media (prefers-color-scheme: dark) {
         :root {
-          --bg: #141815;
-          --bg-alt: #1C211D;
-          --card: #1E2420;
-          --ink: #EDEFEC;
-          --ink-soft: #A9B3AC;
+          --bg: #141414;
+          --bg-alt: #1E1E1E;
+          --card: #1C1C1C;
+          --ink: #F2F2F2;
+          --ink-soft: #B4B4B4;
           --line: rgba(255,255,255,0.14);
-          --primary: #6FBE99;
-          --primary-ink: #12160F;
-          --accent: #3FAE82;
+          --primary: #F2F2F2;
+          --primary-ink: #141414;
+          --accent: #E08A5C;
           --danger: #E5726B;
           --danger-soft: #3A211F;
+          --warn: #E0A040;
+          --warn-soft: #3A2D18;
+          --ok: #5DB585;
         }
       }
       * { box-sizing: border-box; }
       html { color-scheme: light dark; }
+      body { margin: 0; background: var(--bg); }
       .hc-root {
         background: var(--bg);
         color: var(--ink);
-        font-family: ${FONT_STACK()};
+        font-family: ${FONT_BODY};
         min-height: 100vh;
       }
+      .hc-display { font-family: ${FONT_DISPLAY}; font-weight: 700; letter-spacing: -0.3px; }
       .hc-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
       .hc-hairline { border: none; border-top: 1px solid var(--line); }
-      .hc-btn { transition: transform .12s ease, filter .12s ease, background .15s ease; touch-action: manipulation; }
+      .hc-btn { transition: transform .12s ease, filter .12s ease, background .15s ease; touch-action: manipulation; font-family: ${FONT_BODY}; }
       .hc-btn:hover:not(:disabled) { filter: brightness(1.06); }
       .hc-btn:active:not(:disabled) { transform: scale(0.97); }
       .hc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -97,7 +128,7 @@ export function GlobalStyle() {
         .hc-btn { transition: none; }
       }
       input, textarea, select {
-        font-family: ${FONT_STACK()};
+        font-family: ${FONT_BODY};
         color: var(--ink);
         background: var(--bg);
       }
@@ -111,9 +142,9 @@ export function GlobalStyle() {
 export function Logo({ size = 22, withLabel = true }) {
   return (
     <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm }}>
-      <ShieldCheck size={size} color="var(--primary)" strokeWidth={2.2} />
+      <ShieldCheck size={size} color="var(--accent)" strokeWidth={2.2} />
       {withLabel && (
-        <span style={{ fontSize: TYPE.lead, fontWeight: 700, letterSpacing: -0.2, color: "var(--ink)" }}>
+        <span className="hc-display" style={{ fontSize: TYPE.heading, color: "var(--ink)" }}>
           HACCP Control
         </span>
       )}
@@ -171,9 +202,16 @@ const DATETIME_FMT = new Intl.DateTimeFormat("it-IT", { day: "2-digit", month: "
 // still has `createdAt: null` for the instant the write is pending — see
 // serverTimestamp()'s documented behavior. Every caller that formats a date
 // goes through these helpers instead of assuming a real Timestamp.
+// A Timestamp that went through JSON (the print views get their data via
+// sessionStorage) arrives as a plain { seconds, nanoseconds } object, and
+// an unparseable value must never reach Intl.DateTimeFormat (it throws a
+// RangeError and blanks the whole page).
 export function toDate(value) {
   if (!value) return null;
-  return typeof value.toDate === "function" ? value.toDate() : new Date(value);
+  if (typeof value.toDate === "function") return value.toDate();
+  if (typeof value === "object" && typeof value.seconds === "number") return new Date(value.seconds * 1000);
+  const d = new Date(value);
+  return Number.isNaN(d.getTime()) ? null : d;
 }
 export function formatDate(value) {
   const d = toDate(value);
@@ -195,19 +233,26 @@ export function formatTemperature(value) {
 /* ============================== SMALL UI PRIMITIVES ==============================
    Reused across Admin/TemperatureCheck/CleaningPlan/Report/Profile instead
    of each view rebuilding its own field/button markup. */
+// Label linked to its control by id (htmlFor), not by wrapping: a <label>
+// that wraps a <select> gives it the accessible name "Zona Scegli…" (label
+// text + selected option), so screen readers — and getByLabel in the tests —
+// saw a different name than the one on screen.
 export function Field({ label, children }) {
+  const autoId = useId();
+  const child = React.Children.only(children);
+  const id = child.props?.id || autoId;
   return (
-    <label style={{ display: "block", marginBottom: SPACE.lg }}>
-      <span style={{ display: "block", fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 6 }}>
+    <div style={{ marginBottom: SPACE.lg }}>
+      <label htmlFor={id} style={{ display: "block", fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 6 }}>
         {label}
-      </span>
-      {children}
-    </label>
+      </label>
+      {React.isValidElement(child) && typeof child.type !== "symbol" ? React.cloneElement(child, { id }) : child}
+    </div>
   );
 }
 
 const inputStyle = {
-  width: "100%", padding: "9px 11px", border: "1px solid var(--line)", borderRadius: 6, fontSize: TYPE.body,
+  width: "100%", minHeight: 44, padding: "9px 12px", border: "1.5px solid var(--line)", borderRadius: 10, fontSize: TYPE.bodyLg,
 };
 export function TextInput(props) {
   return <input {...props} style={{ ...inputStyle, ...(props.style || {}) }} />;
@@ -222,8 +267,8 @@ export function TextArea(props) {
 export function PrimaryButton({ children, style, ...props }) {
   return (
     <button className="hc-btn" {...props} style={{
-      padding: "10px 18px", background: "var(--primary)", color: "var(--primary-ink)",
-      border: "none", borderRadius: 6, fontSize: TYPE.body, fontWeight: 600,
+      minHeight: TOUCH, padding: "0 20px", background: "var(--primary)", color: "var(--primary-ink)",
+      border: "none", borderRadius: 10, fontSize: TYPE.body, fontWeight: 600,
       cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8, ...style,
     }}>
       {children}
@@ -234,8 +279,8 @@ export function PrimaryButton({ children, style, ...props }) {
 export function SecondaryButton({ children, style, ...props }) {
   return (
     <button className="hc-btn" {...props} style={{
-      padding: "9px 16px", background: "none", color: "var(--ink)",
-      border: "1px solid var(--line)", borderRadius: 6, fontSize: TYPE.body,
+      minHeight: TOUCH, padding: "0 16px", background: "var(--card)", color: "var(--ink)",
+      border: "1.5px solid var(--line)", borderRadius: 10, fontSize: TYPE.body,
       cursor: "pointer", display: "inline-flex", alignItems: "center", gap: 8, ...style,
     }}>
       {children}
@@ -246,8 +291,8 @@ export function SecondaryButton({ children, style, ...props }) {
 export function IconButton({ children, style, ...props }) {
   return (
     <button className="hc-btn" {...props} style={{
-      padding: 8, background: "none", color: "var(--ink-soft)",
-      border: "1px solid var(--line)", borderRadius: 6, cursor: "pointer",
+      minWidth: 40, minHeight: 40, padding: 8, background: "none", color: "var(--ink-soft)",
+      border: "1px solid var(--line)", borderRadius: 10, cursor: "pointer",
       display: "inline-flex", alignItems: "center", justifyContent: "center", ...style,
     }}>
       {children}
@@ -278,11 +323,75 @@ export function TopBar({ title, onBack, right }) {
             ←
           </IconButton>
         )}
-        <span style={{ fontSize: TYPE.lead, fontWeight: 700, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+        <span className="hc-display" style={{ fontSize: TYPE.heading, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
           {title}
         </span>
       </div>
       {right && <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, flexShrink: 0 }}>{right}</div>}
     </div>
   );
+}
+
+// Badge di stato con testo sempre visibile (mai solo colore), stessa forma
+// dello StatusPill della cassa del menù.
+export function StatusPill({ color, children, style }) {
+  return (
+    <span style={{
+      display: "inline-flex", alignItems: "center", gap: 4, padding: "3px 9px", borderRadius: 8,
+      fontSize: TYPE.tiny, fontWeight: 700, color: "#fff", background: color, whiteSpace: "nowrap", ...style,
+    }}>{children}</span>
+  );
+}
+
+// Filtro a "pillole" (zone, registri, stato…), con lo stato selezionato
+// esposto anche come aria-pressed per screen reader e test.
+export function Chip({ selected, onClick, children }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className="hc-btn"
+      style={{
+        flexShrink: 0, minHeight: 40, padding: "0 16px", borderRadius: 20, fontSize: TYPE.small, fontWeight: 600, cursor: "pointer",
+        border: `1.5px solid ${selected ? "var(--primary)" : "var(--line)"}`,
+        background: selected ? "var(--primary)" : "var(--card)",
+        color: selected ? "var(--primary-ink)" : "var(--ink)",
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+export function ChipRow({ children, style }) {
+  return (
+    <div style={{ display: "flex", gap: SPACE.xs, overflowX: "auto", paddingBottom: 2, marginBottom: SPACE.md, ...style }}>
+      {children}
+    </div>
+  );
+}
+
+export function SectionTitle({ children, right }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.md, marginBottom: SPACE.md }}>
+      <span className="hc-display" style={{ fontSize: TYPE.lead + 1 }}>{children}</span>
+      {right}
+    </div>
+  );
+}
+
+export function ErrorLine({ children }) {
+  if (!children) return null;
+  return (
+    <div role="alert" style={{ color: "var(--danger)", fontSize: TYPE.small, margin: `${SPACE.sm}px 0` }}>
+      {children}
+    </div>
+  );
+}
+
+// Data odierna in formato yyyy-mm-dd (ora locale, non UTC).
+export function todayIso() {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }

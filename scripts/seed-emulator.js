@@ -48,6 +48,41 @@ export const SEED_CLEANING_TASKS = {
   },
 };
 
+export const SEED_SUPPLIERS = {
+  "sup-caseificio": { name: "Caseificio Aspromonte", vat: "01234567890", phone: "0966 000000", email: "", products: "Latticini", active: true },
+  "sup-macelleria": { name: "Macelleria della Piana", vat: "09876543210", phone: "", email: "", products: "Carni fresche", active: true },
+};
+
+// Date relative a oggi, così un lotto "in scadenza" resta tale a
+// prescindere dal giorno in cui gira il seed.
+function isoInDays(days) {
+  const d = new Date();
+  d.setDate(d.getDate() + days);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+export const SEED_LOTS = {
+  "lot-mozzarella": {
+    origin: "ingresso", code: "MZ-2411", product: "Mozzarella fior di latte", supplierId: "sup-caseificio",
+    expiry: isoInDays(2), quantity: "5 kg", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
+  },
+  "lot-macinato": {
+    origin: "ingresso", code: "CM-7781", product: "Carne macinata", supplierId: "sup-macelleria",
+    expiry: isoInDays(4), quantity: "8 kg", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
+  },
+  "lot-passata": {
+    origin: "ingresso", code: "PP-0091", product: "Passata di pomodoro", supplierId: "sup-caseificio",
+    expiry: isoInDays(300), quantity: "12 bottiglie", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
+  },
+};
+
+export const SEED_RECIPES = {
+  "rec-ragu": {
+    name: "Ragù di carne", ingredients: ["Carne macinata", "Passata di pomodoro"], allergens: ["sedano"],
+    shelfLifeDays: 3, storage: "In frigorifero 0/+4 °C",
+  },
+};
+
 // Il container passa da "healthy" (healthcheck su Firestore+Auth) a
 // effettivamente pronto a rispondere con un margine di qualche istante:
 // qualche tentativo con backoff evita un fallimento raro per timing invece
@@ -96,6 +131,16 @@ async function main() {
   }
   for (const [id, task] of Object.entries(SEED_CLEANING_TASKS)) {
     await withRetry(() => setDoc(doc(db, "cleaningTasks", id), task));
+  }
+
+  for (const [id, supplier] of Object.entries(SEED_SUPPLIERS)) {
+    await withRetry(() => setDoc(doc(db, "suppliers", id), supplier));
+  }
+  for (const [id, lot] of Object.entries(SEED_LOTS)) {
+    await withRetry(() => setDoc(doc(db, "lots", id), { ...lot, createdAt: new Date() }));
+  }
+  for (const [id, recipe] of Object.entries(SEED_RECIPES)) {
+    await withRetry(() => setDoc(doc(db, "recipes", id), recipe));
   }
 
   console.log("[seed-emulator] Fatto:", uids);
