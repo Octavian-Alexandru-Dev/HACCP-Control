@@ -1,11 +1,26 @@
-// Griglia del registro temperature per il report: una riga per giorno e
-// per apparecchio, una colonna per orario di controllo (10, 13, 18, 21).
-// Ogni lettura va nella colonna più vicina all'ora in cui è stata presa
-// (ora locale); se due letture cadono nella stessa colonna compaiono
-// entrambe, in ordine. Logica pura: la usa PrintReport.jsx ed è provata
-// senza browser in tests/report-grid.spec.js.
+// Fasce del registro temperature e griglia del report: una riga per
+// giorno e per apparecchio, una colonna per orario di controllo (10, 13,
+// 18, 21). Le stesse fasce sono quelle tra cui sceglie l'operatore in
+// TemperatureCheck.jsx (e il bot, campo `fascia`): una lettura registrata
+// "Ore 18:00" finisce nella colonna 18 anche se presa alle 19:40. Le
+// letture vecchie (fasce apertura / metà giornata / chiusura, prima delle
+// quattro colonne) vanno nella colonna più vicina all'ora in cui sono state
+// prese. Se due letture cadono nella stessa colonna compaiono entrambe, in
+// ordine. Logica pura: la usano PrintReport.jsx, TemperatureCheck.jsx,
+// schedule.js, il bot e i dati demo; è provata in tests/report-grid.spec.js.
 
 export const REPORT_HOURS = [10, 13, 18, 21];
+
+const pad = (h) => String(h).padStart(2, "0");
+export const TEMPERATURE_SLOTS = REPORT_HOURS.map((hour) => ({ id: `ore-${pad(hour)}`, hour, label: `Ore ${pad(hour)}:00` }));
+
+// Nomi delle fasce usate prima delle quattro colonne: restano solo per
+// mostrare le letture già registrate.
+export const LEGACY_SLOT_LABELS = { apertura: "Apertura", "meta-giornata": "Metà giornata", chiusura: "Chiusura" };
+
+export function slotLabel(slotId) {
+  return TEMPERATURE_SLOTS.find((s) => s.id === slotId)?.label || LEGACY_SLOT_LABELS[slotId] || slotId || "";
+}
 
 export function columnForTime(date, hours = REPORT_HOURS) {
   const minutes = date.getHours() * 60 + date.getMinutes();
@@ -16,9 +31,23 @@ export function columnForTime(date, hours = REPORT_HOURS) {
   return best;
 }
 
+// Fascia suggerita per una lettura presa a quest'ora: la colonna più vicina.
+export function slotForTime(date = new Date()) {
+  return TEMPERATURE_SLOTS[columnForTime(date)].id;
+}
+
+// Colonna di una lettura: quella della fascia scelta; per le fasce vecchie
+// (o assenti) quella più vicina all'ora di rilevazione `at` (Date).
+export function columnForLog(log, at, hours = REPORT_HOURS) {
+  const slot = TEMPERATURE_SLOTS.find((s) => s.id === log.slot);
+  const index = slot ? hours.indexOf(slot.hour) : -1;
+  if (index >= 0) return index;
+  return at ? columnForTime(at, hours) : -1;
+}
+
 const dayKey = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 
-// logs: [{ ...lettura, at: Date (ora di rilevazione), equipmentName, zoneName }]
+// logs: [{ ...lettura (slot), at: Date (ora di rilevazione), equipmentName, zoneName }]
 // → [{ day: "AAAA-MM-GG", date: Date, equipmentId, equipmentName, zoneName,
 //      range: {min,max}|null, cells: [[lettura…] per ogni colonna] }]
 // in ordine di giorno, poi zona, poi apparecchio.
@@ -37,7 +66,7 @@ export function buildTemperatureGrid(logs, { hours = REPORT_HOURS, equipment = [
         cells: hours.map(() => []),
       });
     }
-    rows.get(key).cells[columnForTime(log.at, hours)].push(log);
+    rows.get(key).cells[columnForLog(log, log.at, hours)].push(log);
   }
   for (const row of rows.values()) for (const cell of row.cells) cell.sort((a, b) => a.at - b.at);
   return [...rows.values()].sort((a, b) =>

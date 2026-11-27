@@ -2,8 +2,9 @@ import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_ADMIN } from "./test-env";
 import {
-  deleteDemoTemperatureLogs, deleteDemoCleaningLogs, deleteTestEquipmentByName, deleteTestZoneByName,
+  deleteDemoTemperatureLogs, deleteDemoCleaningLogs, deleteTestEquipmentByName, deleteTestZoneByName, cleaningDaysForTask,
 } from "./firestore-cleanup";
+import { CLEANING_TASK_BANCO } from "./test-env";
 
 // Dati demo (DemoData.jsx, solo in ambiente di demo — qui l'emulatore).
 // Contratto: locali e frigoriferi si gestiscono dalla schermata stessa; le
@@ -85,8 +86,17 @@ test.describe("Dati demo (admin)", () => {
     await expect(popup.getByText("Report HACCP")).toBeVisible({ timeout: 10_000 });
     // Formato della scheda: una riga per giorno e apparecchio, le letture
     // nelle colonne orarie (10/13/18/21).
-    const readings = popup.getByTestId("temperature-row").filter({ hasText: FRIDGE_RENAMED }).getByTestId("temperature-reading");
+    const fridgeRows = popup.getByTestId("temperature-row").filter({ hasText: FRIDGE_RENAMED });
+    const readings = fridgeRows.getByTestId("temperature-reading");
     await expect(readings).toHaveCount(created);
+    // Nessun buco: i 6 giorni passati ci sono tutti, ognuno con una lettura
+    // in ciascuna delle 4 colonne (oggi solo le fasce già passate).
+    const rows = await fridgeRows.all();
+    expect(rows.length).toBeGreaterThanOrEqual(6);
+    for (const row of rows.slice(0, 6)) {
+      await expect(row.locator("td")).toHaveCount(5); // apparecchio + 4 colonne
+      for (let col = 1; col <= 4; col++) await expect(row.locator("td").nth(col).getByTestId("temperature-reading")).toHaveCount(1);
+    }
     const values = (await readings.allInnerTexts()).map((t) => Number(t.match(/(-?\d+,\d) °C/)[1].replace(",", ".")));
     for (const v of values) {
       expect(v).toBeGreaterThanOrEqual(10);
@@ -116,6 +126,9 @@ test.describe("Dati demo (admin)", () => {
     await generation.getByLabel(/periodo/i).selectOption({ label: "Ultimi 7 giorni" });
     await generation.getByRole("button", { name: /genera piano di pulizia/i }).click();
     await expect(generation.getByText(/creat[oi] \d+ completament|già completo/i)).toBeVisible({ timeout: 10_000 });
+    // Mansione giornaliera: fatta in ognuno dei 6 giorni passati, nessuno saltato.
+    const days = await cleaningDaysForTask(CLEANING_TASK_BANCO, 6);
+    expect(days).toHaveLength(6);
     await generation.getByRole("checkbox", { name: /fuori range/i }).check();
     await expect(generation.getByRole("checkbox", { name: /fuori range/i })).toBeChecked();
   });

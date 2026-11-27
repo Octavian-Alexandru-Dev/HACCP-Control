@@ -10,18 +10,18 @@ import React, { useState, useEffect, useMemo } from "react";
 import { AlertTriangle, Check, Thermometer, CloudOff } from "lucide-react";
 import {
   TopBar, TextInput, TextArea, PrimaryButton, EmptyState,
-  formatTime, formatTemperature, measuredAt, TYPE, SPACE,
+  formatTime, formatTemperature, measuredAt, toDate, TYPE, SPACE,
 } from "./shared";
 import { useStaffSession } from "./staff-shared";
 import { subscribeZones } from "./zones";
 import { subscribeEquipment, activeEquipment, equipmentByZone, isOutOfRange } from "./equipment";
-import { slotForTime } from "./core/records.js";
+import { slotForTime, columnForLog } from "./core/temperatureGrid.js";
 import { subscribeTodayLogs, recordTemperatureLog, TIME_SLOTS, startOfDay } from "./temperatureLogs";
 
-// Suggerisce la fascia oraria più probabile in base all'ora corrente,
-// senza impedire all'operatore di sceglierne un'altra (es. un controllo
-// fatto in ritardo): 11:00 e 17:00 sono soglie ragionevoli per un servizio
-// pranzo/cena tipico, non un vincolo rigido sull'orario reale del locale.
+// Le fasce sono le colonne del report (Ore 10/13/18/21): si propone la più
+// vicina all'ora attuale, senza impedire all'operatore di sceglierne
+// un'altra (es. il controllo delle 18 fatto alle 19:40 resta "Ore 18:00",
+// anche nel PDF).
 const suggestedSlot = () => slotForTime(new Date());
 
 function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, userName }) {
@@ -29,7 +29,8 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
 
-  const slotLogs = todayLogsForEquipment.filter((l) => l.slot === slot);
+  const column = columnForLog({ slot });
+  const slotLogs = todayLogsForEquipment.filter((l) => columnForLog(l, toDate(measuredAt(l))) === column);
   const numericValue = parseFloat(String(value).replace(",", "."));
   const hasValue = value.trim() !== "" && Number.isFinite(numericValue);
   const wouldBeOutOfRange = hasValue && isOutOfRange(numericValue, equipment);
@@ -174,10 +175,11 @@ export default function TemperatureCheck({ onBack, initialSlot = null }) {
               ))}
             </div>
 
-            <div style={{ display: "flex", gap: SPACE.xs, marginBottom: SPACE.lg }}>
+            <div role="group" aria-label="Fascia oraria" style={{ display: "flex", gap: SPACE.xs, marginBottom: SPACE.lg }}>
               {TIME_SLOTS.map((s) => (
                 <button
                   key={s.id}
+                  aria-pressed={s.id === slot}
                   onClick={() => setSlot(s.id)}
                   className="hc-btn"
                   style={{

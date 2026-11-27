@@ -75,6 +75,9 @@ test.describe("Accettazione merce, lotti e tracciabilità", () => {
   });
 
   test("rintracciabilità: dal lotto di un ingrediente alle produzioni che lo hanno usato", async ({ page, context }) => {
+    // Produzione, etichetta e due salti nei lotti: sotto il carico della suite
+    // in parallelo l'elenco dei lotti si ridisegna spesso e 15 s non bastano.
+    test.setTimeout(30_000);
     await page.goto("/?sezione=produzioni");
     await staffLogin(page, TEST_OPERATOR);
     await page.getByLabel(/^ricetta/i).selectOption({ label: RECIPE_RAGU });

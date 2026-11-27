@@ -114,9 +114,9 @@ test.describe("Interfaccia comune del bot", () => {
     expect(okRes.draft.writes).toHaveLength(1);
     const data = okRes.draft.writes[0].data;
     // Stessa forma della lettura scritta dall'app, più via/conversationId e i due orari.
-    const fromApp = buildTemperatureLog({ equipmentId: "eq1", zoneId: "z1", value: 9, slot: "apertura", outOfRange: true, correctiveNote: "x", userId: "u", userName: "n" });
+    const fromApp = buildTemperatureLog({ equipmentId: "eq1", zoneId: "z1", value: 9, slot: "ore-10", outOfRange: true, correctiveNote: "x", userId: "u", userName: "n" });
     expect(keys(data)).toEqual(keys({ ...fromApp, via: 1, conversationId: 1, recordedAt: 1, createdAt: 1 }));
-    expect(data).toMatchObject({ value: 9, outOfRange: true, correctiveNote: "Spostate le bibite", source: "manual", via: "assistente", slot: "apertura" });
+    expect(data).toMatchObject({ value: 9, outOfRange: true, correctiveNote: "Spostate le bibite", source: "manual", via: "assistente", slot: "ore-10" });
   });
 
   test("più apparecchi con lo stesso nome rispondono AMBIGUOUS con i candidati", async () => {

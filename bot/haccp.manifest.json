@@ -100,7 +100,7 @@
         "admin"
       ],
       "status": "implemented",
-      "description": "Frigoriferi, congelatori e celle in uso, con zona, range di tolleranza e letture di oggi per fascia. Senza testo li elenca tutti.",
+      "description": "Frigoriferi, congelatori e celle in uso, con zona, range di tolleranza e letture di oggi per fascia oraria (ore 10, 13, 18, 21). Senza testo li elenca tutti.",
       "examples": [
         "quali frigo ci sono?",
         "ho già misurato la cella carni?"
@@ -123,7 +123,7 @@
         "admin"
       ],
       "status": "implemented",
-      "description": "Prepara la lettura di temperatura di un apparecchio. La fascia, se non indicata, si deduce dall'ora. Fuori range richiede l'azione correttiva (NEEDS_ACTION se manca).",
+      "description": "Prepara la lettura di temperatura di un apparecchio. La fascia (ore 10, 13, 18 o 21, le colonne del report), se non indicata, è quella più vicina all'ora attuale. Fuori range richiede l'azione correttiva (NEEDS_ACTION se manca).",
       "examples": [
         "frigo bibite 3 gradi",
         "la cella negativa segna -19",
@@ -147,10 +147,12 @@
           "fascia": {
             "type": "string",
             "enum": [
-              "apertura",
-              "meta-giornata",
-              "chiusura"
-            ]
+              "ore-10",
+              "ore-13",
+              "ore-18",
+              "ore-21"
+            ],
+            "description": "Colonna del registro (ore 10, 13, 18, 21), come nel report."
           },
           "azioneCorrettiva": {
             "type": "string",

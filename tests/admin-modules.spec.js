@@ -119,7 +119,7 @@ test.describe("Amministrazione: fornitori, ricette, moduli, backup, report", () 
     const row = popup.getByRole("row").filter({ hasText: PRODUCT });
     await expect(row).toContainText("88");
     await expect(row).toContainText("Conforme");
-    await expect(row).toContainText("Admin di test");
+    await expect(row).toContainText("Valentin");
   });
 
   test("guida HACCP: ricerca istantanea e nessun risultato", async ({ page }) => {

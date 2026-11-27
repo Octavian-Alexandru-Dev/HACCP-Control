@@ -23,11 +23,8 @@ import { buildTemperatureLog } from "./core/records.js";
 
 export const TEMPERATURE_LOGS_COLLECTION = "temperatureLogs";
 
-export const TIME_SLOTS = [
-  { id: "apertura", label: "Apertura" },
-  { id: "meta-giornata", label: "Metà giornata" },
-  { id: "chiusura", label: "Chiusura" },
-];
+// Le fasce sono le colonne del report (Ore 10/13/18/21): core/temperatureGrid.js.
+export { TEMPERATURE_SLOTS as TIME_SLOTS } from "./core/temperatureGrid.js";
 
 export function temperatureLogsRef() {
   return collection(db, TEMPERATURE_LOGS_COLLECTION);

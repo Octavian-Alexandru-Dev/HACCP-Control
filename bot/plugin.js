@@ -23,9 +23,9 @@ import {
 } from "../src/core/records.js";
 import { allRegisters, initialValues, missingRequired, mergeLimits, displayValue } from "../src/registers.js";
 import { effectiveControls, buildSchedule } from "../src/schedule.js";
+import { slotLabel, columnForLog } from "../src/core/temperatureGrid.js";
 import { checklistMissing, checklistReasons, checklistCorrectiveNote, checklistAnomalies } from "../src/core/checklists.js";
 
-const SLOT_LABELS = { apertura: "apertura", "meta-giornata": "metà giornata", chiusura: "chiusura" };
 const STATUS_LABELS = { fatto: "Fatto", parziale: "In parte", "da-fare": "Da fare" };
 const fmtQty = (q) => (q == null ? "" : String(Math.round(q * 1000) / 1000).replace(".", ","));
 const hhmm = (d) => `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
@@ -132,7 +132,7 @@ const handlers = {
       apparecchi: list.map((e) => ({
         id: e.id, nome: e.name, zona: zoneName(e.zoneId), rangeC: { min: e.tMin, max: e.tMax },
         lettureDiOggi: logs.filter((l) => l.equipmentId === e.id).map((l) => ({
-          fascia: SLOT_LABELS[l.slot] || l.slot, valoreC: l.value, fuoriRange: !!l.outOfRange, ora: clock.formatTime(tsDate(l.recordedAt)), chi: l.userName,
+          fascia: slotLabel(l.slot), valoreC: l.value, fuoriRange: !!l.outOfRange, ora: clock.formatTime(tsDate(l.recordedAt)), chi: l.userName,
         })),
       })),
     });
@@ -149,15 +149,16 @@ const handlers = {
         apparecchio: eq.name, rangeC: { min: eq.tMin, max: eq.tMax },
       });
     }
-    const already = logs.filter((l) => l.equipmentId === eq.id && l.slot === slot);
-    const warnings = already.length ? [`Per ${SLOT_LABELS[slot]} c'è già una lettura di ${eq.name} (${already[0].value} °C alle ${clock.formatTime(tsDate(already[0].recordedAt))}): questa si aggiunge.`] : [];
+    const column = columnForLog({ slot });
+    const already = logs.filter((l) => l.equipmentId === eq.id && columnForLog(l, tsDate(l.recordedAt)) === column);
+    const warnings = already.length ? [`Per la fascia ${slotLabel(slot)} c'è già una lettura di ${eq.name} (${already[0].value} °C alle ${clock.formatTime(tsDate(already[0].recordedAt))}): questa si aggiunge.`] : [];
     const data = {
       ...buildTemperatureLog({ equipmentId: eq.id, zoneId: eq.zoneId, value: valore, slot, outOfRange, correctiveNote: azioneCorrettiva, userId: user.uid, userName: user.name, ...via(ctx) }),
       ...stamps(ctx),
     };
     const zone = zones.find((z) => z.id === eq.zoneId)?.name;
     return ctx.draft({
-      summary: `Temperatura ${eq.name}${zone ? ` (${zone})` : ""}: ${String(valore).replace(".", ",")} °C · ${SLOT_LABELS[slot]} · range ${eq.tMin}/${eq.tMax} °C${outOfRange ? ` · FUORI RANGE · azione: ${azioneCorrettiva.trim()}` : ""}`,
+      summary: `Temperatura ${eq.name}${zone ? ` (${zone})` : ""}: ${String(valore).replace(".", ",")} °C · ${slotLabel(slot)} · range ${eq.tMin}/${eq.tMax} °C${outOfRange ? ` · FUORI RANGE · azione: ${azioneCorrettiva.trim()}` : ""}`,
       preview: { apparecchio: eq.name, valoreC: valore, fascia: slot, fuoriRange: outOfRange, azioneCorrettiva: outOfRange ? azioneCorrettiva.trim() : null },
       warnings,
       writes: [{ op: "create", path: `temperatureLogs/${db.newId()}`, data }],

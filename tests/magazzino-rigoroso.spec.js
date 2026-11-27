@@ -35,8 +35,13 @@ test("modalità rigorosa: niente ingredienti scritti a mano né merce fuori anag
     await expect(page.getByTestId("register-entry").filter({ hasText: UNKNOWN })).toHaveCount(0);
   } finally {
     await page.goto("/?sezione=articoli");
-    await page.getByLabel("Ingredienti solo da magazzino").uncheck();
-    await expect(page.getByLabel("Ingredienti solo da magazzino")).not.toBeChecked();
+    const off = page.getByLabel("Ingredienti solo da magazzino");
+    await expect(off).toBeEnabled({ timeout: 10_000 });
+    // Dopo il cambio pagina la spunta parte spenta finché non arriva
+    // l'impostazione: aspettala, altrimenti uncheck() non fa nulla.
+    if (await strictIngredientsOnServer()) await expect(off).toBeChecked({ timeout: 10_000 });
+    await off.uncheck();
+    await expect(off).not.toBeChecked();
     await expect.poll(strictIngredientsOnServer, { timeout: 10_000 }).toBe(false);
     await deleteTestRegisterEntriesByProduct(UNKNOWN);
   }

@@ -48,7 +48,7 @@ linguaggio visivo, ma deploy e progetto Firebase separati (vedi
 |---|---|---|
 | **Piano HACCP da manuale** | Importa il JSON generato dal manuale: anagrafiche, limiti critici, CCP, calendario dei controlli, registri aggiuntivi, documenti con scadenza | tutti |
 | **Dashboard "Oggi"** | Controlli del giorno per momento (apertura, servizio, chiusura), settimana e mese; indicatori; avvisi; scadenze; attività recente | tutti |
-| **Temperature frigo e congelatori** | Check per fascia oraria (apertura / metà giornata / chiusura), range di tolleranza per apparecchio, nota correttiva obbligatoria fuori range | Base |
+| **Temperature frigo e congelatori** | Check per fascia oraria (ore 10 / 13 / 18 / 21, come le colonne del report), range di tolleranza per apparecchio, nota correttiva obbligatoria fuori range | Base |
 | **Pulizia e sanificazione** | Checklist per zona con prodotto, tempo di posa e DPI; un tap per segnare "Fatto" | Base |
 | **Cotture** | Temperatura al cuore, durata, lotto; non conforme sotto i 75 °C | Base |
 | **Abbattimento** | Ciclo positivo/negativo, temperatura iniziale e finale, durata; limiti +3 °C in 90' e -18 °C in 240' | Base |
@@ -208,9 +208,12 @@ funziona e si possono salvare preferiti sul tablet.
 - Zone (Cucina, Bar, Magazzino, …) e apparecchiature configurabili
   dall'admin, ognuna con il **proprio range di tolleranza** (es. frigo
   carni 0/+4 °C, freezer -22/-18 °C).
-- Si sceglie la zona e la **fascia oraria**. Quella più probabile
-  (apertura / metà giornata / chiusura) viene proposta in base all'ora, ma
-  si può cambiare, ad esempio per un controllo fatto in ritardo.
+- Si sceglie la zona e la **fascia oraria**: Ore 10:00, 13:00, 18:00 e
+  21:00, le stesse colonne della scheda nel report. Viene proposta la più
+  vicina all'ora attuale, ma si può cambiare: un controllo delle 18 fatto
+  alle 19:40 resta nella colonna delle 18, anche nel PDF. Le letture
+  registrate prima, con le fasce apertura / metà giornata / chiusura,
+  finiscono nella colonna più vicina all'ora in cui sono state prese.
 - **Blocco soft fuori range**: il valore non viene mai rifiutato. Se è
   fuori dal range, il modulo chiede un'azione correttiva e salva valore e
   nota **insieme**. Il registro serve a far emergere i problemi, non a
@@ -458,7 +461,10 @@ Per preparare in pochi minuti un'app "piena" da presentare al cliente,
    includere**, e si generano le letture: **sempre dentro il range di ogni
    apparecchio**, addensate verso il centro come un frigo che lavora bene.
    I fuori range, con la loro azione correttiva, compaiono solo attivando
-   l'opzione apposita. Le pulizie seguono la frequenza di ogni mansione;
+   l'opzione apposita. Ogni giorno ha una lettura per apparecchio in
+   ciascuna fascia (ore 10, 13, 18, 21), quindi la scheda del report è
+   piena, senza caselle vuote. Le pulizie seguono la frequenza di ogni
+   mansione: le giornaliere ogni giorno, senza giorni saltati;
 3. le voci generate sono **indistinguibili da quelle inserite a mano** in
    ogni schermata, negli indicatori e nei **PDF esportati**. Si rimuovono
    in blocco quando servono dati puliti.
@@ -670,10 +676,10 @@ npm run dev:local     # avvia emulatore (Docker) + dati demo + dev server
 
 Account dell'emulatore (validi solo in locale):
 
-| Ruolo | Email | Password |
-|---|---|---|
-| Admin | `admin@test.local` | `Test1234!` |
-| Operatore | `operatore@test.local` | `Test1234!` |
+| Ruolo | Nome | Email | Password |
+|---|---|---|---|
+| Admin | Valentin | `admin@test.local` | `Test1234!` |
+| Operatore | Operatore di test | `operatore@test.local` | `Test1234!` |
 
 I dati demo comprendono 3 zone, 3 apparecchi, 2 mansioni di pulizia, 2
 fornitori, 3 lotti (uno in scadenza tra 2 giorni, per vedere l'avviso) e

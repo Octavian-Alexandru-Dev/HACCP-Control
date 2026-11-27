@@ -109,7 +109,12 @@ Note:
   `src/core/checklists.js`): percorso in `ChecklistWizard.jsx`, griglia
   settimanale in `PrintReport.jsx`. Il report temperature è la griglia di
   `src/core/temperatureGrid.js` (colonne 10/13/18/21): i test contano le
-  letture con `getByTestId("temperature-reading")`.
+  letture con `getByTestId("temperature-reading")`. Le fasce della
+  compilazione (`TEMPERATURE_SLOTS`, id `ore-10`…`ore-21`) sono quelle
+  colonne: usale ovunque (app, bot, schedule, demo) con `columnForLog`, che
+  gestisce anche le letture vecchie (apertura/metà giornata/chiusura).
+  I momenti del piano (apertura/servizio/chiusura) restano: sono il
+  contratto con l'agente esterno, mappati in `MOMENT_TO_SLOT`.
 - Temi (`src/themes.js`): gli stessi del menù (stessi id), ognuno con
   `light` e `dark`; i colori arrivano ai componenti solo come variabili
   CSS (`var(--bg)`, `var(--font-body)`…) scritte da GlobalStyle. Niente

@@ -9,6 +9,7 @@
 // Le funzioni NON mettono `recordedAt`/`createdAt`: li aggiunge chi scrive
 // (Timestamp + serverTimestamp nell'app, data + ora del server nel bot).
 import { newProductionLotCode, isoDateAfterDays } from "./lotLogic.js";
+import { slotForTime } from "./temperatureGrid.js";
 
 const viaFields = (via, conversationId) => (via ? { via, conversationId: conversationId || null } : {});
 
@@ -16,13 +17,9 @@ export function isOutOfRange(value, equipment) {
   return value < equipment.tMin || value > equipment.tMax;
 }
 
-// Fascia della giornata suggerita per una lettura, dall'ora locale.
-export function slotForTime(date = new Date()) {
-  const hour = date.getHours();
-  if (hour < 11) return "apertura";
-  if (hour < 17) return "meta-giornata";
-  return "chiusura";
-}
+// Fascia suggerita per una lettura (ore 10/13/18/21, la più vicina all'ora
+// locale): definita con la griglia del report in temperatureGrid.js.
+export { slotForTime };
 
 export function buildRegisterEntry({
   registerType, values, reasons, correctiveNote = "", userId, userName, lotId = null, controlId = null, via = null, conversationId = null,

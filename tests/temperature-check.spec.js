@@ -20,6 +20,25 @@ test.describe("Registro temperature", () => {
     await page.getByRole("button", { name: ZONE_CUCINA }).click();
   });
 
+  test("le fasce sono le colonne del report e la lettura resta nella fascia scelta", async ({ page }) => {
+    const slots = page.getByRole("group", { name: "Fascia oraria" });
+    await expect(slots.getByRole("button")).toHaveText(["Ore 10:00", "Ore 13:00", "Ore 18:00", "Ore 21:00"]);
+    await expect(slots.getByRole("button", { pressed: true })).toHaveCount(1);
+    // Scelta una fascia diversa da quella proposta, la lettura compare lì
+    // e non nelle altre.
+    const proposed = await slots.getByRole("button", { pressed: true }).innerText();
+    const other = proposed === "Ore 21:00" ? "Ore 10:00" : "Ore 21:00";
+    await slots.getByRole("button", { name: other }).click();
+    await expect(slots.getByRole("button", { name: other })).toHaveAttribute("aria-pressed", "true");
+    const value = (0.1 + (RUN_ID % 9) / 10).toFixed(1); // 0,1 … 0,9: nessun altro test li usa su questo frigo
+    const card = page.locator(".hc-card", { hasText: EQUIPMENT_FRIGO_CARNI }).first();
+    await card.getByPlaceholder("°C").fill(value);
+    await card.getByRole("button", { name: /registra/i }).click();
+    await expect(card).toContainText(value.replace(".", ","));
+    await slots.getByRole("button", { name: proposed }).click();
+    await expect(card).not.toContainText(`${value.replace(".", ",")} °C ·`);
+  });
+
   test("registra un valore in range senza chiedere una nota", async ({ page }) => {
     const card = page.locator(".hc-card", { hasText: EQUIPMENT_FRIGO_CARNI }).first();
     await card.getByPlaceholder("°C").fill(IN_RANGE_VALUE);

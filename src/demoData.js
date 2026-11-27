@@ -20,6 +20,7 @@ import {
   temperatureLogsRef, fetchLogsInRange, TIME_SLOTS, startOfDay, endOfDay,
 } from "./temperatureLogs";
 import { cleaningLogsRef, fetchCleaningLogsInRange } from "./cleaningLogs";
+import { columnForLog } from "./core/temperatureGrid.js";
 
 export const DEMO_SOURCE = "demo";
 
@@ -31,9 +32,10 @@ const CORRECTIVE_NOTES = [
   "Carico ridotto per favorire la circolazione dell'aria fredda.",
 ];
 
-// Fasce orarie plausibili per ogni slot del registro temperature (vedi
-// TIME_SLOTS in temperatureLogs.js) e per un completamento pulizie generico.
-const SLOT_HOURS = { apertura: [7, 10], "meta-giornata": [12, 15], chiusura: [18, 22] };
+// Ogni lettura demo è presa entro mezz'ora dall'orario della sua fascia
+// (Ore 10/13/18/21, le colonne del report), così ogni casella della scheda
+// è piena. Le pulizie in orario di lavoro.
+const SLOT_SPREAD_MINUTES = 30;
 const WORK_HOURS = [8, 20];
 
 function randomInt(min, maxExclusive) {
@@ -68,6 +70,12 @@ export function randomTemperatureValue(equipment, { includeOutOfRange = false } 
 function dateAtHour(day, hour, minute) {
   const d = new Date(day);
   d.setHours(hour, minute, 0, 0);
+  return d;
+}
+
+function randomTimeNear(day, hour) {
+  const d = dateAtHour(day, hour, 0);
+  d.setMinutes(randomInt(-SLOT_SPREAD_MINUTES, SLOT_SPREAD_MINUTES + 1));
   return d;
 }
 
@@ -136,15 +144,19 @@ function dateRangeForDays(days) {
   return { from: startOfDay(from), to: endOfDay(to) };
 }
 
-// Genera le letture di temperatura mancanti per ogni apparecchio/slot/giorno
-// nell'intervallo richiesto. Non duplica mai uno slot già registrato
-// (demo o reale) nello stesso giorno, e non genera letture nel futuro (uno
-// slot "chiusura" di oggi pomeriggio non esiste ancora se sono le 15:00).
+// Genera le letture di temperatura mancanti per ogni apparecchio, fascia
+// (colonna del report) e giorno dell'intervallo richiesto: una per casella,
+// così la scheda è completa. Non riempie mai una casella che ha già una
+// lettura (demo o reale, anche con le fasce di prima), e non genera letture
+// nel futuro (la fascia delle 21 di oggi non esiste ancora alle 15:00).
 export async function generateDemoTemperatureLogs({ equipmentList, days, userId, userName, includeOutOfRange = false }) {
   const { from, to } = dateRangeForDays(days);
   const existing = await fetchLogsInRange({ from, to });
   const existingKeys = new Set(
-    existing.map((l) => `${l.equipmentId}|${l.slot}|${dayKey(toDate(l.recordedAt || l.createdAt) || new Date(0))}`)
+    existing.map((l) => {
+      const at = toDate(l.recordedAt || l.createdAt) || new Date(0);
+      return `${l.equipmentId}|${columnForLog(l, at)}|${dayKey(at)}`;
+    })
   );
 
   const now = new Date();
@@ -153,9 +165,9 @@ export async function generateDemoTemperatureLogs({ equipmentList, days, userId,
   for (const day of listDays(from, to)) {
     for (const equipment of equipmentList) {
       for (const slot of TIME_SLOTS) {
-        const key = `${equipment.id}|${slot.id}|${dayKey(day)}`;
+        const key = `${equipment.id}|${columnForLog({ slot: slot.id })}|${dayKey(day)}`;
         if (existingKeys.has(key)) { skipped += 1; continue; }
-        const createdAt = randomTimeInRange(day, SLOT_HOURS[slot.id]);
+        const createdAt = randomTimeNear(day, slot.hour);
         if (createdAt > now) continue;
         const value = randomTemperatureValue(equipment, { includeOutOfRange });
         const outOfRange = isOutOfRange(value, equipment);
@@ -185,9 +197,9 @@ export async function generateDemoTemperatureLogs({ equipmentList, days, userId,
 }
 
 // Genera i completamenti pulizie mancanti secondo la frequenza di ogni
-// mansione: circa un completamento per giorno lavorativo per le mansioni
-// giornaliere (con qualche assenza naturale, mai segnalata — stesso spirito
-// non punitivo di CleaningPlan.jsx), uno per settimana/mese per le altre.
+// mansione: uno al giorno per le giornaliere (nessun giorno saltato: un
+// buco nella demo sembra un dato perso), uno per settimana/mese per le
+// altre.
 export async function generateDemoCleaningLogs({ tasks, days, userId, userName }) {
   const { from, to } = dateRangeForDays(days);
   const existing = await fetchCleaningLogsInRange({ from, to });
@@ -213,11 +225,10 @@ export async function generateDemoCleaningLogs({ tasks, days, userId, userName }
       }
     } else {
       // giornaliera (o una frequenza futura non ancora prevista): un
-      // completamento quasi ogni giorno, non tutti — resta plausibile senza
-      // introdurre il concetto di mansione "saltata".
+      // completamento ogni giorno che non ne ha già uno.
       const doneDayKeys = new Set(doneDates.map(dayKey));
       for (const day of allDays) {
-        if (doneDayKeys.has(dayKey(day)) || Math.random() > 0.85) continue;
+        if (doneDayKeys.has(dayKey(day))) continue;
         const createdAt = randomTimeInRange(day, WORK_HOURS);
         if (createdAt > now) continue;
         ops.push(makeCleaningOp(task, createdAt, userId, userName));

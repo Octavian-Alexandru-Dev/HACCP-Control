@@ -1,5 +1,7 @@
 import { test, expect } from "@playwright/test";
-import { columnForTime, buildTemperatureGrid, REPORT_HOURS } from "../src/core/temperatureGrid.js";
+import {
+  columnForTime, buildTemperatureGrid, REPORT_HOURS, TEMPERATURE_SLOTS, slotForTime, columnForLog, slotLabel,
+} from "../src/core/temperatureGrid.js";
 import {
   CHECKLIST_INIZIO_LAVORO as CL, checklistAnomalies, checklistMissing, checklistReasons, checklistCorrectiveNote, isAnomaly, weekStart,
 } from "../src/core/checklists.js";
@@ -34,6 +36,24 @@ test.describe("Schede del manuale: logica", () => {
     expect(rows[0].range).toEqual({ min: 0, max: 4 });
     expect(rows[1].cells[3].map((l) => l.id)).toEqual(["b"]);
     expect(rows[2].cells[1].map((l) => l.id)).toEqual(["d"]);
+  });
+
+  test("le fasce della compilazione sono le colonne del report; la fascia scelta vince sull'ora", () => {
+    expect(TEMPERATURE_SLOTS.map((s) => s.label)).toEqual(["Ore 10:00", "Ore 13:00", "Ore 18:00", "Ore 21:00"]);
+    expect(slotForTime(at(8, 40))).toBe("ore-10");
+    expect(slotForTime(at(19, 20))).toBe("ore-18");
+    expect(slotForTime(at(20, 0))).toBe("ore-21");
+    // Il controllo delle 18 fatto alle 19:40 resta nella colonna 18.
+    expect(columnForLog({ slot: "ore-18" }, at(19, 40))).toBe(2);
+    // Letture registrate con le fasce di prima: colonna dall'ora.
+    expect(columnForLog({ slot: "chiusura" }, at(18, 10))).toBe(2);
+    expect(columnForLog({ slot: "chiusura" }, at(21, 30))).toBe(3);
+    expect(slotLabel("meta-giornata")).toBe("Metà giornata");
+    const rows = buildTemperatureGrid([
+      { id: "x", equipmentId: "e1", slot: "ore-18", value: 3, at: at(19, 40) },
+      { id: "y", equipmentId: "e1", slot: "apertura", value: 2, at: at(9, 0) },
+    ]);
+    expect(rows[0].cells.map((c) => c.map((l) => l.id))).toEqual([["y"], [], ["x"], []]);
   });
 
   test("check-list: domande della scheda, anomalie secondo il verso di ogni domanda", () => {

@@ -91,7 +91,9 @@ function SignatureCell({ userId, userName, signatures }) {
 
 // Registro temperature come la scheda cartacea del manuale: un blocco per
 // giorno, una colonna per orario di controllo (10, 13, 18, 21), una riga
-// per apparecchio con nome, zona e range; in fondo la firma del
+// per apparecchio con nome e zona (il range no: è sempre lo stesso e
+// ripeterlo ogni giorno appesantisce la scheda; il fuori range è già
+// segnalato sulla lettura); in fondo la firma del
 // responsabile (chi ha registrato le letture del giorno) e le azioni
 // correttive dei valori fuori range.
 const DAY_FMT = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "2-digit", month: "2-digit", year: "numeric" });
@@ -136,7 +138,7 @@ function TemperatureTable({ logs, signatures, equipment }) {
                 <tr key={r.equipmentId} data-testid="temperature-row">
                   <td>
                     <strong>{r.equipmentName}</strong>
-                    <div className="hc-print-reading-meta">{[r.zoneName, r.range && `${r.range.min}/${r.range.max} °C`].filter(Boolean).join(" · ")}</div>
+                    {r.zoneName && <div className="hc-print-reading-meta">{r.zoneName}</div>}
                   </td>
                   {r.cells.map((cell, i) => (
                     <td key={i}>{cell.length ? cell.map((l) => <TemperatureReading key={l.id} log={l} />) : <span className="hc-print-empty-cell">—</span>}</td>

@@ -23,7 +23,7 @@ test("genera un report PDF con le voci registrate nel periodo", async ({ page, c
   await page.goto("/?sezione=pulizie");
   const cleaningCard = page.locator(".hc-card", { hasText: CLEANING_TASK_BANCO });
   await cleaningCard.getByRole("button", { name: /fatto/i }).click();
-  await expect(cleaningCard.getByText("Admin di test")).toBeVisible({ timeout: 10_000 });
+  await expect(cleaningCard.getByText("Valentin")).toBeVisible({ timeout: 10_000 });
 
   await page.goto("/?sezione=report");
   const popupPromise = context.waitForEvent("page");
@@ -36,17 +36,19 @@ test("genera un report PDF con le voci registrate nel periodo", async ({ page, c
   // stesso emulatore può aver lasciato la stessa lettura.
   await expect(popup.getByText(`${VALUE.replace(".", ",")} °C`).first()).toBeVisible();
   // Formato della scheda del manuale: un blocco per giorno, colonne 10/13/18/21,
-  // una riga per apparecchio (nome, zona, range), firma del responsabile.
+  // una riga per apparecchio (nome e zona; il range non si ripete ogni giorno),
+  // firma del responsabile.
   const day = popup.getByTestId("temperature-day").filter({ hasText: `${VALUE.replace(".", ",")} °C` });
   await expect(day.getByRole("columnheader")).toContainText(["Apparecchio", "Ore 10:00", "Ore 13:00", "Ore 18:00", "Ore 21:00"]);
   const row = day.getByTestId("temperature-row").filter({ hasText: EQUIPMENT_FRIGO_CARNI });
   await expect(row).toContainText("Cucina");
+  await expect(row).not.toContainText("0/4 °C");
   await expect(row).toContainText(`${VALUE.replace(".", ",")} °C`);
-  await expect(day.getByRole("row").filter({ hasText: "Firma del responsabile" })).toContainText("Admin di test");
+  await expect(day.getByRole("row").filter({ hasText: "Firma del responsabile" })).toContainText("Valentin");
   // .first(): cleaning-plan.spec.js segna la stessa mansione fatta nello
   // stesso run in parallelo, quindi nel periodo può comparire più volte.
   await expect(popup.getByText(CLEANING_TASK_BANCO).first()).toBeVisible();
-  await expect(popup.getByText("Admin di test").first()).toBeVisible();
+  await expect(popup.getByText("Valentin").first()).toBeVisible();
 });
 
 // Una lettura fatta offline e arrivata al server molto dopo: nel PDF l'ora
@@ -54,7 +56,7 @@ test("genera un report PDF con le voci registrate nel periodo", async ({ page, c
 // TimeCell). Quelle arrivate subito non hanno la dicitura.
 test("report PDF: ora di rilevazione e dicitura \"inviata\" per i dati sincronizzati in ritardo", async ({ page, context }) => {
   const late = (5 + (RUN_ID % 9) / 10).toFixed(1); // fuori dai valori degli altri test
-  const remove = await writeLateTemperatureLog({ equipmentId: "eq-freezer", zoneId: "zone-cucina", value: -20 - Number(late) / 10, minutesAgo: 45, userName: "Admin di test" });
+  const remove = await writeLateTemperatureLog({ equipmentId: "eq-freezer", zoneId: "zone-cucina", value: -20 - Number(late) / 10, minutesAgo: 45, userName: "Valentin" });
   try {
     await page.goto("/?sezione=report");
     await staffLogin(page, TEST_ADMIN);

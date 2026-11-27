@@ -10,7 +10,13 @@
 // aiuta a non dimenticare, non sorveglia). Il momento della giornata e il
 // giorno consigliato sono indicazioni, non scadenze che scattano.
 
-export const MOMENT_TO_SLOT = { apertura: "apertura", servizio: "meta-giornata", chiusura: "chiusura" };
+import { columnForLog } from "./core/temperatureGrid.js";
+
+// Momento del piano → fascia del registro temperature (colonna del report):
+// apertura ore 10, servizio ore 13, chiusura ore 21. Una lettura conta per
+// il momento se cade nella sua colonna (fascia scelta, o ora per le letture
+// registrate con le fasce di prima).
+export const MOMENT_TO_SLOT = { apertura: "ore-10", servizio: "ore-13", chiusura: "ore-21" };
 const WEEKDAY_IDS = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
 const WEEKDAY_LABELS = { lun: "lunedì", mar: "martedì", mer: "mercoledì", gio: "giovedì", ven: "venerdì", sab: "sabato", dom: "domenica" };
 
@@ -149,7 +155,8 @@ export function buildSchedule({ controls, equipment, tempLogs = [], cleaningLogs
         let last;
         if (control.register === "temperature") {
           const slot = moment ? MOMENT_TO_SLOT[moment] : null;
-          const inSlot = records.filter((r) => !slot || r.slot === slot);
+          const column = slot ? columnForLog({ slot }) : -1;
+          const inSlot = records.filter((r) => !slot || columnForLog(r, tsToDate(at(r))) === column);
           total = equipmentIds.length;
           doneCount = equipmentIds.filter((id) => inSlot.some((r) => r.equipmentId === id)).length;
           last = inSlot[0];

@@ -18,7 +18,7 @@ connectAuthEmulator(auth, "http://localhost:9099", { disableWarnings: true });
 connectFirestoreEmulator(db, "localhost", 8080);
 
 export const SEED_ACCOUNTS = {
-  admin: { email: "admin@test.local", password: "Test1234!", name: "Admin di test", role: "admin" },
+  admin: { email: "admin@test.local", password: "Test1234!", name: "Valentin", role: "admin" },
   operatore: { email: "operatore@test.local", password: "Test1234!", name: "Operatore di test", role: "operatore" },
   // Nessun documento staff/{uid}: usato per testare lo stato "no-role" di
   // useStaffSession (staff-shared.jsx).
@@ -64,15 +64,15 @@ function isoInDays(days) {
 export const SEED_LOTS = {
   "lot-mozzarella": {
     origin: "ingresso", code: "MZ-2411", product: "Mozzarella fior di latte", productId: "prod-mozzarella", supplierId: "sup-caseificio",
-    expiry: isoInDays(2), quantity: "5 kg", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
+    expiry: isoInDays(2), quantity: "5 kg", status: "disponibile", ingredientLotIds: [], userName: "Valentin",
   },
   "lot-macinato": {
     origin: "ingresso", code: "CM-7781", product: "Carne macinata", productId: "prod-macinato", supplierId: "sup-macelleria",
-    expiry: isoInDays(4), quantity: "8 kg", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
+    expiry: isoInDays(4), quantity: "8 kg", status: "disponibile", ingredientLotIds: [], userName: "Valentin",
   },
   "lot-passata": {
     origin: "ingresso", code: "PP-0091", product: "Passata di pomodoro", productId: "prod-passata", supplierId: "sup-caseificio",
-    expiry: isoInDays(300), quantity: "12 bottiglie", status: "disponibile", ingredientLotIds: [], userName: "Admin di test",
+    expiry: isoInDays(300), quantity: "12 bottiglie", status: "disponibile", ingredientLotIds: [], userName: "Valentin",
   },
 };
 

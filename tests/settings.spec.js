@@ -45,7 +45,7 @@ test.describe("Temi (contratto)", () => {
 });
 
 test.describe.serial("Impostazioni → Aspetto", () => {
-  test.afterAll(async () => { await resetAppearanceByName("Admin di test"); });
+  test.afterAll(async () => { await resetAppearanceByName("Valentin"); });
 
   test("tema e scuro si applicano subito e restano dopo il ricaricamento", async ({ page }) => {
     test.setTimeout(45_000);
@@ -75,13 +75,14 @@ test.describe.serial("Impostazioni → Aspetto", () => {
     await expect.poll(() => cssVar(page, "--bg")).toBe(THEMES.uliveto.dark.bg);
     await page.emulateMedia({ colorScheme: "light" });
     await modes.getByRole("radio", { name: /Scuro/ }).click();
+    // Salvato sull'account (la scrittura non è attesa: offline-first), prima
+    // di ricaricare: un ricaricamento immediato può perderla.
+    await expect.poll(() => appearanceByName("Valentin"), { timeout: 10_000 }).toEqual({ theme: "uliveto", mode: "dark" });
 
     await page.reload();
     await expect(page.locator("html")).toHaveAttribute("data-theme", "uliveto");
     await expect(page.locator("html")).toHaveAttribute("data-mode", "dark");
     expect(await cssVar(page, "--bg")).toBe(THEMES.uliveto.dark.bg);
-    // Salvato sull'account (la scrittura non è attesa: offline-first).
-    await expect.poll(() => appearanceByName("Admin di test"), { timeout: 10_000 }).toEqual({ theme: "uliveto", mode: "dark" });
   });
 
   test("su un altro dispositivo il tema arriva dall'account", async ({ page }) => {

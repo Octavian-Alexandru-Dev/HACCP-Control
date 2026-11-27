@@ -45,6 +45,25 @@ export const deleteTestCleaningTaskByName = (name) => deleteWhere("cleaningTasks
 export const deleteDemoTemperatureLogs = () => deleteWhere("temperatureLogs", "source", "demo");
 export const deleteDemoCleaningLogs = () => deleteWhere("cleaningLogs", "source", "demo");
 
+// Giorni (AAAA-MM-GG, ora locale) in cui una mansione risulta fatta negli
+// ultimi `days` giorni, oggi escluso. Usato da demo-data.spec.js.
+export async function cleaningDaysForTask(taskName, days) {
+  await ensureSignedIn();
+  const tasks = await getDocs(query(collection(db, "cleaningTasks"), where("name", "==", taskName)));
+  const ids = tasks.docs.map((d) => d.id);
+  const snap = await getDocs(collection(db, "cleaningLogs"));
+  const key = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const since = new Date(today); since.setDate(since.getDate() - days);
+  const done = new Set();
+  for (const d of snap.docs) {
+    const l = d.data();
+    const at = (l.recordedAt || l.createdAt)?.toDate?.();
+    if (ids.includes(l.taskId) && at && at >= since && at < today) done.add(key(at));
+  }
+  return [...done].sort();
+}
+
 // Moduli aggiunti con i registri a modulo / tracciabilità: ogni test usa
 // nomi con un RUN_ID casuale e li rimuove in afterEach.
 export const deleteTestRegisterEntriesByProduct = (product) => deleteWhere("registerEntries", "values.product", product);
