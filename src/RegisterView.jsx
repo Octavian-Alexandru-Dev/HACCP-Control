@@ -11,8 +11,10 @@ import React, { useState, useEffect, useMemo } from "react";
 import { AlertTriangle, Check, Save, Lock, BookText } from "lucide-react";
 import {
   TopBar, Field, TextInput, TextArea, Select, PrimaryButton, SecondaryButton, EmptyState, StatusPill, SectionTitle, ErrorLine,
-  formatDateTime, measuredAt, STATUS, TYPE, SPACE,
+  formatDateTime, measuredAt, toDate, STATUS, TYPE, SPACE,
 } from "./shared";
+
+const startOfToday = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
 import { useStaffSession } from "./staff-shared";
 import { registerById, initialValues, missingRequired, displayValue } from "./registers";
 import { planLimits, planCustomRegisters } from "./plan";
@@ -22,6 +24,7 @@ import { subscribeSuppliers } from "./suppliers";
 import { subscribeLots, createLot } from "./lots";
 import { subscribeProducts, findProductByName } from "./products";
 import { subscribeInventorySettings } from "./settings";
+import ChecklistWizard from "./ChecklistWizard.jsx";
 
 function FieldInput({ id, field, value, onChange, suppliers, lots, products = [] }) {
   switch (field.type) {
@@ -207,6 +210,9 @@ function EntryRow({ register, entry, suppliers, session }) {
           )}
         </div>
       </div>
+      {register.kind === "checklist" && (
+        <div style={{ fontSize: TYPE.small, fontWeight: 600 }}>{register.summary(entry.values)}</div>
+      )}
       <div style={{ display: "flex", flexWrap: "wrap", gap: "4px 14px", fontSize: TYPE.small }}>
         {shown.map((f) => (
           <span key={f.key}><span style={{ color: "var(--ink-soft)" }}>{f.label}:</span> <strong style={{ fontWeight: 600 }}>{displayValue(f, entry.values[f.key], { suppliers })}</strong></span>
@@ -304,7 +310,12 @@ export default function RegisterView({ registerId, controlId = null, planDoc = n
           </div>
         )}
         <ControlBanner control={control} ccp={ccp} />
-        <EntryForm register={register} session={session} suppliers={suppliers} lots={lots} limits={limits} control={control} products={products} strict={!!inventory?.strictIngredients} />
+        {register.kind === "checklist" ? (
+          <ChecklistWizard register={register} session={session} control={control}
+            todayEntries={entries.filter((e) => toDate(measuredAt(e)) >= startOfToday())} />
+        ) : (
+          <EntryForm register={register} session={session} suppliers={suppliers} lots={lots} limits={limits} control={control} products={products} strict={!!inventory?.strictIngredients} />
+        )}
 
         <SectionTitle right={
           <div style={{ display: "flex", gap: 6 }}>

@@ -83,3 +83,34 @@ export async function resetNavPrefsByName(name) {
   }
 }
 export const deleteTestProductByName = (name) => deleteWhere("products", "name", name);
+
+// Toglie la firma salvata da un utente (cercato per nome): profile-signature.spec.js.
+export async function resetSignatureByName(name) {
+  const { updateDoc } = await import("firebase/firestore");
+  try {
+    await ensureSignedIn();
+    const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+    await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { signatureUrl: null })));
+  } catch (err) {
+    console.error("[test cleanup] Reset firma fallito:", err.message || err);
+  }
+}
+
+// Torna al logo predefinito (settings/branding): branding.spec.js.
+export async function resetBranding() {
+  const { doc, deleteDoc } = await import("firebase/firestore");
+  try {
+    await ensureSignedIn();
+    await deleteDoc(doc(db, "settings", "branding"));
+  } catch (err) {
+    console.error("[test cleanup] Reset logo fallito:", err.message || err);
+  }
+}
+
+// Quante voci di un registro risultano sul server (non nella cache del
+// browser): per aspettare che una scrittura non attesa sia arrivata.
+export async function countRegisterEntriesByType(type) {
+  await ensureSignedIn();
+  const snap = await getDocs(query(collection(db, "registerEntries"), where("registerType", "==", type)));
+  return snap.size;
+}

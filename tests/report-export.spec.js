@@ -33,6 +33,14 @@ test("genera un report PDF con le voci registrate nel periodo", async ({ page, c
 
   await expect(popup.getByText("Report HACCP")).toBeVisible({ timeout: 10_000 });
   await expect(popup.getByText(`${VALUE.replace(".", ",")} °C`)).toBeVisible();
+  // Formato della scheda del manuale: un blocco per giorno, colonne 10/13/18/21,
+  // una riga per apparecchio (nome, zona, range), firma del responsabile.
+  const day = popup.getByTestId("temperature-day").filter({ hasText: `${VALUE.replace(".", ",")} °C` });
+  await expect(day.getByRole("columnheader")).toContainText(["Apparecchio", "Ore 10:00", "Ore 13:00", "Ore 18:00", "Ore 21:00"]);
+  const row = day.getByTestId("temperature-row").filter({ hasText: EQUIPMENT_FRIGO_CARNI });
+  await expect(row).toContainText("Cucina");
+  await expect(row).toContainText(`${VALUE.replace(".", ",")} °C`);
+  await expect(day.getByRole("row").filter({ hasText: "Firma del responsabile" })).toContainText("Admin di test");
   // .first(): cleaning-plan.spec.js segna la stessa mansione fatta nello
   // stesso run in parallelo, quindi nel periodo può comparire più volte.
   await expect(popup.getByText(CLEANING_TASK_BANCO).first()).toBeVisible();

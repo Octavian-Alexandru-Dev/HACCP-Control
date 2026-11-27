@@ -154,4 +154,19 @@ test.describe("Interfaccia comune del bot", () => {
     expect(keys(lot)).toEqual(keys({ ...app.lot, via: 1, conversationId: 1, recordedAt: 1, createdAt: 1 }));
     expect(keys(entryW.data)).toEqual(keys({ ...buildRegisterEntry({ ...app.entry, via: "assistente" }), recordedAt: 1, createdAt: 1 }));
   });
+
+  test("check-list dal bot: tutte le risposte, azione correttiva per ogni anomalia, stessa voce dell'app", async () => {
+    const ctx = fakeCtx({ settings: [] });
+    const allOk = { locali: true, rifiuti: false, utensili: true, celle: true, piani: true, vesti: true, monili: true, lavaggio: true, ferite: false, temperature: true };
+    const missing = await plugin.handlers.haccp_checklist_prepara({ risposte: { locali: true } }, ctx);
+    expect(missing.error.code).toBe("NEEDS_ACTION");
+    const noAction = await plugin.handlers.haccp_checklist_prepara({ risposte: { ...allOk, lavaggio: "no" } }, ctx);
+    expect(noAction.error.code).toBe("NEEDS_ACTION");
+    expect(noAction.error.message).toMatch(/Lavare e asciugare le mani/);
+    const res = await plugin.handlers.haccp_checklist_prepara({ risposte: { ...allOk, lavaggio: false }, azioni: { lavaggio: [2] } }, ctx);
+    expect(res.draft.summary).toBe("Check-list inizio lavoro: 1 anomalia · Mani lavate → Lavare e asciugare le mani");
+    const data = res.draft.writes[0].data;
+    expect(data).toMatchObject({ registerType: "inizio-lavoro", nonConforming: true, reasons: ["Mani lavate: no"], via: "assistente" });
+    expect(data.values.actions).toEqual({ lavaggio: [1] });
+  });
 });

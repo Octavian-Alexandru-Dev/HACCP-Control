@@ -97,6 +97,19 @@ Note:
   manifest, aggiorna strumento e test nello stesso commit.
   `bot/contract/validateManifest.js` è una copia: si modifica in
   Automation-BOT/contract e si ricopia.
+- Ogni test Playwright usa un browser nuovo: una scrittura non attesa
+  (offline-first) fatta alla fine di un test può non arrivare al server
+  prima che il browser si chiuda. Se un test successivo la legge (es. il
+  PDF), aspettala dal server con `expect.poll` e un helper di
+  `tests/firestore-cleanup.js` (es. `countRegisterEntriesByType`).
+- Firma e logo stanno in Firestore come PNG in data URL già ridotti da
+  `src/imageTools.js` (firma 600×200, logo ≤ 600×240, < 400 KB): non
+  reintrodurre servizi di immagini esterni né salvare l'originale.
+- Check-list a domande (`kind: "checklist"` in registers.js, domande in
+  `src/core/checklists.js`): percorso in `ChecklistWizard.jsx`, griglia
+  settimanale in `PrintReport.jsx`. Il report temperature è la griglia di
+  `src/core/temperatureGrid.js` (colonne 10/13/18/21): i test contano le
+  letture con `getByTestId("temperature-reading")`.
 - Quando aggiungi una nuova feature UI, aggiungi o estendi uno spec in
   `tests/` accanto ad essa.
 

@@ -83,14 +83,16 @@ test.describe("Dati demo (admin)", () => {
     await page.getByRole("button", { name: /genera pdf/i }).click();
     const popup = await popupPromise;
     await expect(popup.getByText("Report HACCP")).toBeVisible({ timeout: 10_000 });
-    const rows = popup.getByRole("row").filter({ hasText: FRIDGE_RENAMED });
-    await expect(rows).toHaveCount(created);
-    const values = (await rows.allInnerTexts()).map((t) => Number(t.match(/(-?\d+,\d) °C/)[1].replace(",", ".")));
+    // Formato della scheda: una riga per giorno e apparecchio, le letture
+    // nelle colonne orarie (10/13/18/21).
+    const readings = popup.getByTestId("temperature-row").filter({ hasText: FRIDGE_RENAMED }).getByTestId("temperature-reading");
+    await expect(readings).toHaveCount(created);
+    const values = (await readings.allInnerTexts()).map((t) => Number(t.match(/(-?\d+,\d) °C/)[1].replace(",", ".")));
     for (const v of values) {
       expect(v).toBeGreaterThanOrEqual(10);
       expect(v).toBeLessThanOrEqual(14);
     }
-    await expect(rows.filter({ hasText: "Fuori range" })).toHaveCount(0);
+    await expect(readings.filter({ hasText: /fuori range/i })).toHaveCount(0);
     await expect(popup.getByText(/demo/i)).toHaveCount(0);
     await popup.close();
 

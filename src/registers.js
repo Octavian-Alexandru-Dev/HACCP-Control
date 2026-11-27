@@ -21,6 +21,8 @@
 // riferimento modificabili qui, non verità normative assolute: il manuale
 // HACCP del locale resta la fonte da rispettare.
 
+import { CHECKLIST_INIZIO_LAVORO, checklistReasons, checklistAnomalies } from "./core/checklists.js";
+
 // Limiti predefiniti, sostituibili da quelli del manuale del locale
 // (piano HACCP importato, `limits` — vedi plan.js e
 // docs/piano-haccp.schema.json). Ogni regola `check(values, limits)` li
@@ -57,6 +59,25 @@ export const REGISTER_GROUPS = [
 ];
 
 export const REGISTERS = [
+  // Check-list a domande (kind "checklist"): niente campi liberi, un
+  // percorso guidato domanda per domanda (RegisterView.jsx > ChecklistWizard)
+  // e nel PDF la griglia della settimana come sulla scheda cartacea.
+  {
+    id: CHECKLIST_INIZIO_LAVORO.id,
+    label: CHECKLIST_INIZIO_LAVORO.title,
+    icon: "ListChecks",
+    group: "quotidiani",
+    plan: "base",
+    kind: "checklist",
+    checklist: CHECKLIST_INIZIO_LAVORO,
+    description: "Ogni giorno prima di iniziare: locali, utensili, celle, igiene personale, temperature.",
+    fields: [],
+    check: (v) => checklistReasons(CHECKLIST_INIZIO_LAVORO, v),
+    summary: (v) => {
+      const n = checklistAnomalies(CHECKLIST_INIZIO_LAVORO, v).length;
+      return n ? `${n} ${n === 1 ? "anomalia" : "anomalie"}` : "Tutto regolare";
+    },
+  },
   {
     id: "cotture",
     label: "Cotture",

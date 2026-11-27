@@ -23,6 +23,7 @@ import {
 } from "../src/core/records.js";
 import { allRegisters, initialValues, missingRequired, mergeLimits, displayValue } from "../src/registers.js";
 import { effectiveControls, buildSchedule } from "../src/schedule.js";
+import { checklistMissing, checklistReasons, checklistCorrectiveNote, checklistAnomalies } from "../src/core/checklists.js";
 
 const SLOT_LABELS = { apertura: "apertura", "meta-giornata": "metà giornata", chiusura: "chiusura" };
 const STATUS_LABELS = { fatto: "Fatto", parziale: "In parte", "da-fare": "Da fare" };
@@ -205,6 +206,10 @@ const handlers = {
       registri: list.map((r) => ({
         id: r.id, nome: r.label, descrizione: r.description, delManuale: !!r.custom,
         creaLotto: !!r.createsLot,
+        ...(r.kind === "checklist" ? {
+          checklist: true,
+          domande: r.checklist.questions.map((q) => ({ id: q.id, testo: q.text, rispostaRegolare: q.ok ? "sì" : "no", azioniCorrettive: q.actions.map((a, i) => `${i + 1}. ${a}`) })),
+        } : {}),
         campi: r.fields.map((f) => ({
           chiave: f.key, etichetta: f.label, tipo: f.type, obbligatorio: !!f.required,
           opzioni: f.options?.map((o) => ({ id: o.id, etichetta: o.label })),
@@ -218,6 +223,7 @@ const handlers = {
     const { db, user } = ctx;
     if (normalize(registro) === "produzione") throw new ctx.ToolError("INVALID_INPUT", "Per una produzione usa haccp_produzione_prepara.");
     if (normalize(registro) === "temperature") throw new ctx.ToolError("INVALID_INPUT", "Per una temperatura usa haccp_temperatura_prepara.");
+    if (normalize(registro).includes("inizio") || normalize(registro).includes("check")) throw new ctx.ToolError("INVALID_INPUT", "Per una check-list usa haccp_checklist_prepara.");
     const [planDoc, modules, suppliers, products, inventory] = await Promise.all([
       load.plan(db), load.modules(db), load.suppliers(db), load.products(db), load.inventory(db),
     ]);
@@ -278,6 +284,43 @@ const handlers = {
       warnings: productField && !product ? [`"${values[productField.key]}" non è collegato a un articolo di magazzino.`] : [],
       writes,
       result: lotCode ? { lotto: lotCode } : {},
+    });
+  },
+
+  async haccp_checklist_prepara({ checklist = "inizio-lavoro", risposte, azioni = {}, note = {} }, ctx) {
+    const { db, user } = ctx;
+    const [planDoc, modules] = await Promise.all([load.plan(db), load.modules(db)]);
+    const reg = allRegisters(planDoc?.plan?.customRegisters || []).filter((r) => r.kind === "checklist" && modules?.[r.id] !== false)
+      .find((r) => r.id === checklist);
+    if (!reg) throw new ctx.ToolError("NOT_FOUND", `Check-list "${checklist}" non attiva.`);
+    const cl = reg.checklist;
+    const yes = (v) => (typeof v === "boolean" ? v : ["si", "sì", "true"].includes(normalize(v)) ? true : ["no", "false"].includes(normalize(v)) ? false : undefined);
+    const values = { answers: {}, actions: {}, notes: {} };
+    for (const q of cl.questions) {
+      const a = yes(risposte?.[q.id]);
+      if (a !== undefined) values.answers[q.id] = a;
+      const acts = (azioni?.[q.id] || []).map((n) => Number(n) - 1).filter((i) => q.actions[i] !== undefined);
+      if (acts.length) values.actions[q.id] = acts;
+      if (note?.[q.id]) values.notes[q.id] = String(note[q.id]);
+    }
+    const { unanswered, withoutAction } = checklistMissing(cl, values);
+    if (unanswered.length) {
+      return ctx.fail("NEEDS_ACTION", `Mancano le risposte a: ${unanswered.map((q) => q.text).join(" ")}`, { domande: unanswered.map((q) => q.id) });
+    }
+    if (withoutAction.length) {
+      return ctx.fail("NEEDS_ACTION", `Per ogni anomalia serve l'azione correttiva: ${withoutAction.map((a) => `${a.question.text} (${a.question.actions.map((x, i) => `${i + 1}. ${x}`).join("; ")})`).join(" · ")}`, {
+        domande: withoutAction.map((a) => a.question.id),
+      });
+    }
+    const reasons = checklistReasons(cl, values);
+    const anomalies = checklistAnomalies(cl, values);
+    return ctx.draft({
+      summary: `${cl.title}: ${anomalies.length ? `${anomalies.length} ${anomalies.length === 1 ? "anomalia" : "anomalie"} · ${checklistCorrectiveNote(cl, values)}` : "tutto regolare"}`,
+      preview: { checklist: cl.title, anomalie: anomalies.map((a) => ({ domanda: a.question.text, azioni: a.actions, nota: a.note })) },
+      writes: [{
+        op: "create", path: `registerEntries/${db.newId()}`,
+        data: { ...buildRegisterEntry({ registerType: reg.id, values, reasons, correctiveNote: checklistCorrectiveNote(cl, values), userId: user.uid, userName: user.name, ...via(ctx) }), ...stamps(ctx) },
+      }],
     });
   },
 

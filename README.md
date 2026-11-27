@@ -207,8 +207,43 @@ funziona e si possono salvare preferiti sul tablet.
   nasconderli.
 - Sotto ogni apparecchio compaiono le letture di oggi in quella fascia:
   valore, ora, operatore, nota.
+- **Nomi distinti**: due apparecchi non possono chiamarsi allo stesso modo
+  (es. "Freezer 1 cucina", "Freezer 2 cucina"), perché nel registro e nel
+  report ogni lettura si riconosce dal nome.
 - Ogni lettura porta `source: "manual"`. Le sonde automatiche della Fase 2
   scriveranno `"sensor"` nella stessa collection, senza migrare nulla.
+
+### Check-list inizio lavoro
+
+Digitalizza la scheda del manuale del locale (modello del consulente
+SIGRA), da compilare ogni giorno prima di iniziare. È un **percorso
+guidato**: una domanda per volta con due pulsanti grandi Sì / No.
+
+| Domanda | Regolare | Azioni correttive previste |
+|---|---|---|
+| I locali sono puliti? | Sì | 1. Non iniziare la lavorazione · 2. Provvedere alla pulizia dei locali |
+| Sono presenti rifiuti o materiali estranei alla lavorazione? | No | 1. Allontanarli · 2. Ripristinare le condizioni igieniche di locali e superfici |
+| Gli utensili sono puliti e sanificati? | Sì | 1. Non utilizzarli · 2. Provvedere alla pulizia degli utensili |
+| Le celle frigorifere/armadi sono pulite? | Sì | 1. Spostare i prodotti · 2. Pulire celle/armadi |
+| I piani di lavoro e i banchi espositivi sono puliti e sanificati? | Sì | 1. Non iniziare · 2. Pulire i piani di lavoro |
+| Vesti, sopravvesti e copricapo chiari e puliti? | Sì | 1. Non iniziare · 2. Sostituire gli indumenti · 3. Indossare il copricapo |
+| Le mani sono prive di anelli, braccialetti ecc.? | Sì | 1. Non iniziare · 2. Togliersi anelli ecc. · 3. Guanti, ove previsto |
+| Le mani sono state lavate? | Sì | 1. Non iniziare · 2. Lavare e asciugare le mani |
+| Le mani presentano escoriazioni, foruncoli, piaghe? | No | 1. Non iniziare · 2. Coprire con protezioni impermeabili (guanti) |
+| Temperature di cella, armadi e banco idonee (0 / +4 °C)? | Sì | 1. Verificare termostato o termometro · 2. Verificare la cella |
+
+- Una risposta anomala apre le azioni correttive della scheda: senza
+  sceglierne almeno una (o scrivere una nota) non si va avanti.
+- Alla fine c'è un riepilogo: si può riaprire una domanda e si torna al
+  riepilogo; "Registra" salva la voce (non conforme se c'è un'anomalia, con
+  l'azione correttiva scritta per esteso).
+- Compare nel calendario di Home come controllo di apertura, ed è
+  disponibile anche dall'assistente (`haccp_checklist_prepara`).
+- Nel PDF è la **griglia della settimana** come sul foglio: righe =
+  domande, colonne = giorni, "✓" o "Anomalia · AC 1, 2", e in fondo
+  **data e firma del rilevatore** di ogni giorno.
+- Le domande sono dati (`src/core/checklists.js`): un'altra scheda a
+  domande si aggiunge allo stesso modo.
 
 ### Piano di pulizia e sanificazione
 
@@ -343,8 +378,18 @@ anagrafica: vedi [`docs/brainstorming-magazzino-assistente.md`](docs/brainstormi
   chiede quello che chiede), filtro per zona e apparecchio, scelta dei
   registri da includere (temperature, pulizie e ognuno dei registri a
   modulo, produzioni comprese).
-- Una tabella per registro, con data, ora, tutti i campi, esito con motivi
-  e azione correttiva, operatore e **firma digitale**.
+- **Intestazione con il logo del locale.**
+- **Temperature nel formato della scheda del manuale**: un blocco per
+  giorno con le colonne **Ore 10:00, 13:00, 18:00, 21:00** e una riga per
+  apparecchio (nome, zona, range). Ogni lettura va nella colonna più vicina
+  all'ora in cui è stata presa, con ora e operatore; i fuori range sono
+  evidenziati e le loro azioni correttive elencate sotto il blocco; in
+  fondo la **firma del responsabile** (chi ha registrato quel giorno).
+- **Check-list inizio lavoro** come griglia settimanale (vedi sopra).
+- Per gli altri registri una tabella con data, ora, tutti i campi, esito
+  con motivi e azione correttiva, operatore e **firma digitale**.
+- "Genera PDF" si attiva solo quando zone e apparecchi sono stati letti,
+  così nomi e range non escono mai vuoti.
 - La firma (immagine caricata nel Profilo) compare **solo sulle voci che
   quell'operatore ha compilato da autenticato**. Data e ora sono sempre
   quelle reali del server.
@@ -369,14 +414,27 @@ dati all'esterno e non sostituisce il manuale di autocontrollo del locale.
 - **Mansioni di pulizia**: zona, frequenza, prodotto, tempo di posa, DPI;
   attiva/disattiva.
 - **Fornitori**: ragione sociale, P.IVA, telefono, email, prodotti forniti.
+- **Logo del locale**: compare nella barra laterale, nella schermata di
+  accesso, nella Home e nell'intestazione dei report. Predefinito
+  `public/logo.jpg`; l'admin ne carica un altro, salvato nel database
+  (`settings/branding`) come PNG senza perdita, al massimo 600×240.
 - **Moduli attivi**: vedi [Piani](#piani-base--pro-e-moduli-attivi).
 - **Backup**: scarica in un unico JSON tutte le collection, da archiviare
   o consegnare al consulente HACCP.
 
 ### Profilo
 
-Nome, ruolo e **firma** (immagine PNG caricata su Cloudinary) usata nei
-report.
+Nome, ruolo e **firma**, salvata **direttamente nel database**
+(`staff/{uid}.signatureUrl`, nessun servizio esterno):
+
+- **firma sullo schermo** con il dito o il mouse, oppure **foto** della
+  firma su un foglio;
+- l'immagine viene ripulita nel browser (`src/imageTools.js`): margini
+  tolti, sfondo chiaro reso trasparente, tratto centrato in un riquadro
+  **allungato 600×200** (3:1, la forma di una firma), salvata in **PNG
+  senza perdita** e sotto i 400 KB (il limite di un documento Firestore è
+  1 MB);
+- un'immagine senza tratto viene rifiutata con un messaggio chiaro.
 
 ### Dati demo (admin, solo ambiente di demo)
 
@@ -501,7 +559,8 @@ Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
   `useUrlState`).
 - **Firebase Authentication** (email/password) e **Cloud Firestore** con
   cache persistente offline.
-- **Cloudinary** per le immagini delle firme (upload unsigned lato client).
+- Firme e logo **salvati in Firestore** come PNG già ridotti nel browser
+  (nessun servizio di immagini esterno).
 - **lucide-react** per le icone.
 - **Playwright** per i test E2E, contro l'**emulatore Firebase in Docker**.
 - **ESLint 9**.
@@ -522,6 +581,7 @@ Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
 | `products` | `name`, `category`, `baseUnit`, `unitCost` (€/unità), `supplierId`, `allergens[]`, `active` |
 | `recipes` | `name`, `ingredients[]` (`{ productId, name, qty, unit }`; le ricette precedenti con `string[]` restano leggibili), `allergens[]` (solo quelli aggiunti a mano), `portions`, `shelfLifeDays`, `storage` |
 | `settings/modules` | `{ <registroId>: boolean }` |
+| `settings/branding` | `logo` (PNG in data URL, `null` = predefinito), `updatedBy`, `updatedAt` |
 | `settings/inventory` | `strictIngredients` (ingredienti solo da magazzino) |
 | `settings/plan` | `plan` (il JSON importato), `maps` (id del piano → id dei documenti per zone, apparecchi, mansioni, fornitori), `importedAt`, `importedBy`, `fileName` |
 
@@ -554,7 +614,10 @@ src/
   Report.jsx, PrintReport.jsx  # esportazione PDF (?print=1)
   Guide.jsx               # guida HACCP consultabile
   Admin.jsx               # anagrafica, fornitori, moduli, backup
-  Profile.jsx             # firma
+  Profile.jsx             # firma (sullo schermo o da foto), salvata nel database
+  ChecklistWizard.jsx     # percorso guidato delle check-list a domande
+  CompanyLogo.jsx, LogoPanel.jsx, branding.js  # logo del locale
+  imageTools.js           # firma e logo: ritaglio, trasparenza, ridimensionamento, PNG
   DemoData.jsx            # dati demo (admin)
   zones.js, equipment.js, temperatureLogs.js, cleaningTasks.js, cleaningLogs.js,
   registerEntries.js, suppliers.js, lots.js, recipes.js, productions.js,
@@ -565,6 +628,8 @@ src/
     inventory.js          #   unità, conversioni, abbinamento articoli, euro
     recipeLogic.js        #   allergeni, ingredienti, dosi, food cost
     records.js            #   forma dei documenti dei registri (temperature, pulizie, voci, lotti, produzioni)
+    checklists.js         #   domande e regole della check-list inizio lavoro
+    temperatureGrid.js    #   griglia del report: un giorno per riga, colonne 10/13/18/21
 bot/
   haccp.manifest.json     # strumenti esposti all'assistente (interfaccia comune v1.1)
   plugin.js               # gestori degli strumenti (solo ctx.db, nessun import di Firebase)
@@ -613,7 +678,7 @@ Per collegarsi a un progetto Firebase reale: copia `.env.example` in
 
 ## Test
 
-45 test Playwright (39 E2E più 6 di contratto sull'interfaccia del bot), eseguiti contro l'emulatore e mai contro un
+57 test Playwright (47 E2E e di logica, più 7 di contratto sull'interfaccia del bot e 3 sulle schede del manuale), eseguiti contro l'emulatore e mai contro un
 progetto reale. Ogni funzionalità e ogni correzione arriva con il suo test
 di contratto:
 
@@ -628,13 +693,17 @@ di contratto:
 | `auth-login` | login, errori, account senza ruolo |
 | `offline` | temperatura registrata senza rete: campo svuotato, voce "in attesa di invio", avviso offline, sincronizzazione al ritorno della rete, dato presente dopo un ricaricamento |
 | `production-build` (build di produzione servita da `vite preview`) | niente "Dati demo" né in navigazione né via URL; l'app si riapre offline grazie al service worker e lo segnala |
-| `admin-anagrafica` | zona + apparecchio; eliminazione con conferma (annulla / conferma) di apparecchio e locale |
+| `admin-anagrafica` | zona + apparecchio; nome duplicato rifiutato; eliminazione con conferma (annulla / conferma) di apparecchio e locale |
 | `temperature-check` | lettura in range, fuori range con nota obbligatoria |
 | `cleaning-plan` | prodotto/posa/DPI, "Fatto", nessun linguaggio di ritardo |
 | `registers` | cottura conforme, non conforme con azione correttiva e filtro, campi obbligatori, non conformità aperta → avviso in dashboard → chiusura |
 | `traceability` | accettazione → lotto ricercabile con fornitore, merce respinta fuori magazzino, ricerca per fornitore e nessun risultato, avviso scadenze → filtro, produzione FEFO → storico → etichetta con allergeni → tracciabilità a valle e a monte |
 | `admin-modules` | fornitore → accettazione, ricetta con ingrediente scritto a mano e articolo di magazzino (allergene ereditato non modificabile, food cost parziale, "1 non collegato") → produzioni, moduli on/off in dashboard, backup JSON, PDF con registri a modulo, guida |
-| `report-export` | PDF con temperature, pulizie e firma; ora di rilevazione con dicitura "inviata …" per i dati arrivati in ritardo |
+| `report-export` | PDF con temperature nel formato della scheda (blocco per giorno, colonne 10/13/18/21, riga per apparecchio con zona, firma del responsabile), pulizie e firma; ora di rilevazione con dicitura "inviata …" per i dati arrivati in ritardo |
+| `checklist` | check-list inizio lavoro: percorso domanda per domanda, anomalia senza azione correttiva bloccata, riapertura dal riepilogo, voce conforme / non conforme con l'azione scelta, griglia settimanale nel PDF con firma del rilevatore |
+| `report-grid` | logica pura: colonna oraria più vicina, griglia per giorno e apparecchio, domande e verso delle risposte della check-list, azioni correttive, settimana da lunedì |
+| `profile-signature` | firma disegnata a schermo e da foto: PNG 600×200 salvato nel database, sfondo trasparente, sotto i 400 KB, ancora presente dopo il ricaricamento; immagine vuota rifiutata |
+| `branding` | logo predefinito in accesso, app e report; logo caricato dall'admin salvato nel database, mostrato nella barra laterale e nel report, ripristino del predefinito |
 | `demo-data` | locale e frigo creati, rinominati e modificati dalla schermata demo; generazione solo sugli apparecchi scelti; tutte le letture nel range; PDF filtrato con tutte le letture generate, "Regolare" e nessuna traccia di "demo"; rimozione in blocco; eliminazione del frigo; pulizie e opzione fuori range |
 
 Regole di contract testing del repo: [CLAUDE.md](./CLAUDE.md).
@@ -658,12 +727,12 @@ L'assistente è un servizio a sé, nella repo
 HACCP Control gli **espone le sue funzioni** nella cartella `bot/`,
 rispettando l'[interfaccia comune](https://github.com/Octavian-Alexandru-Dev/Automation-BOT/blob/main/contract/README.md):
 
-- `bot/haccp.manifest.json` dichiara 24 strumenti, 15 già disponibili:
+- `bot/haccp.manifest.json` dichiara 23 strumenti, 19 già disponibili (16 di dominio più i 3 obbligatori):
   riepilogo di oggi, apparecchi e temperature, pulizie, registri a modulo
   (anche l'accettazione merce, che crea il lotto), non conformità
   (elenco e chiusura), ricette con allergeni e food cost, articoli, lotti e
   scadenze, tracciabilità a monte e a valle, produzione da ricetta, chiusura
-  lotti. In arrivo: report PDF, ricette e articoli nuovi, giacenze.
+  lotti, check-list inizio lavoro. In arrivo: report PDF, ricette e articoli nuovi, giacenze.
 - `bot/plugin.js` li implementa senza Firebase, con il client che gli passa
   il bot (Firestore REST con il token della persona: **valgono queste stesse
   `firestore.rules`**). Nessuno strumento scrive: prepara una bozza che la

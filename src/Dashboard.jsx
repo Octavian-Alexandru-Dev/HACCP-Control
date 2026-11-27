@@ -24,6 +24,7 @@ import { Logo, StatusPill, STATUS, TYPE, SPACE, useWide, formatTime, toDate, for
 import { NavList } from "./Navigation";
 import { subscribeZones } from "./zones";
 import { staffLogout } from "./staff-shared";
+import CompanyLogo from "./CompanyLogo.jsx";
 import { registerIcon } from "./icons";
 import { allRegisters, displayValue } from "./registers";
 import { subscribeEquipment } from "./equipment";
@@ -523,7 +524,10 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
   return (
     <div className="hc-root" style={{ padding: `${SPACE.xl}px ${SPACE.lg}px ${SPACE.xxl}px` }}>
       <div style={{ maxWidth: 760, margin: "0 auto", display: "flex", flexDirection: "column", gap: SPACE.lg }}>
-        <Logo size={22} />
+        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.md }}>
+          <Logo size={22} />
+          <CompanyLogo height={44} />
+        </div>
         {main}
         <Card title="Tutte le sezioni" icon={Boxes}>
           <NavList groups={groups} activeKey="home" showHome={false} session={session} onChoose={(opt) => go(opt.area, { registro: opt.registro })} />

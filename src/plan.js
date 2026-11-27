@@ -27,7 +27,7 @@ import { normalize } from "./lots";
 
 export const PLAN_DOC = ["settings", "plan"];
 export const BUILTIN_REGISTERS = [
-  "temperature", "pulizie", "cotture", "abbattimento", "decongelamento", "olio", "accettazione",
+  "temperature", "pulizie", "inizio-lavoro", "cotture", "abbattimento", "decongelamento", "olio", "accettazione",
   "manutenzione", "infestanti", "nonconformita", "formazione", "rifiuti", "produzione",
 ];
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,48}$/;

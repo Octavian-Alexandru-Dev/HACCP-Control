@@ -1,9 +1,12 @@
 {
   "interfaceVersion": "1.1",
   "app": "haccp",
-  "appVersion": "0.3.0",
+  "appVersion": "0.4.0",
   "description": "HACCP Control: registri di autocontrollo (temperature, pulizie, cotture, abbattimento, accettazione merce, non conformità…), lotti e tracciabilità, articoli di magazzino, ricette e produzioni con etichetta, piano HACCP del locale.",
-  "roles": ["operatore", "admin"],
+  "roles": [
+    "operatore",
+    "admin"
+  ],
   "instructions": [
     "Non inventare mai un valore misurato (temperatura, composti polari, durata, dosi): se la persona non lo dice, chiedilo.",
     "Un valore fuori range o oltre un limite critico si registra comunque, ma serve l'azione correttiva: se manca, chiedila (errore NEEDS_ACTION).",
@@ -14,102 +17,601 @@
     "Non usare mai linguaggio punitivo o di ritardo sui controlli: si dice Da fare / Fatto, mai 'in ritardo' o 'saltato'."
   ],
   "tools": [
-    { "name": "haccp_info", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+    {
+      "name": "haccp_info",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Restituisce nome, versioni, descrizione, ruoli, istruzioni di dominio ed elenco degli strumenti di HACCP Control (fornito dal runtime del bot).",
-      "inputSchema": { "type": "object", "properties": {} } },
-    { "name": "haccp_bozza_conferma", "kind": "commit", "roles": ["operatore", "admin"], "status": "implemented",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "haccp_bozza_conferma",
+      "kind": "commit",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Esegue la scrittura preparata da uno strumento 'prepara'. Lo chiama solo il pulsante Conferma dell'interfaccia, mai il modello (fornito dal runtime del bot).",
-      "inputSchema": { "type": "object", "required": ["draftId"], "properties": { "draftId": { "type": "string" } } } },
-    { "name": "haccp_bozza_annulla", "kind": "draft", "roles": ["operatore", "admin"], "status": "implemented",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "draftId"
+        ],
+        "properties": {
+          "draftId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_bozza_annulla",
+      "kind": "draft",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Scarta una bozza non confermata: non scrive nulla nei registri (fornito dal runtime del bot).",
-      "inputSchema": { "type": "object", "required": ["draftId"], "properties": { "draftId": { "type": "string" } } } },
-
-    { "name": "haccp_oggi_riepilogo", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "draftId"
+        ],
+        "properties": {
+          "draftId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_oggi_riepilogo",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Situazione di oggi: controlli del piano Da fare / Fatto per fascia (apertura, servizio, chiusura, settimana, mese), non conformità aperte, lotti scaduti o in scadenza.",
-      "examples": ["cosa devo fare oggi?", "a che punto siamo con i controlli?", "c'è qualcosa in scadenza?"],
-      "inputSchema": { "type": "object", "properties": {} } },
-    { "name": "haccp_apparecchi_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "cosa devo fare oggi?",
+        "a che punto siamo con i controlli?",
+        "c'è qualcosa in scadenza?"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "haccp_apparecchi_cerca",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Frigoriferi, congelatori e celle in uso, con zona, range di tolleranza e letture di oggi per fascia. Senza testo li elenca tutti.",
-      "examples": ["quali frigo ci sono?", "ho già misurato la cella carni?"],
-      "inputSchema": { "type": "object", "properties": { "testo": { "type": "string", "description": "Nome (anche parziale) dell'apparecchio o della zona." } } } },
-    { "name": "haccp_temperatura_prepara", "kind": "draft", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "quali frigo ci sono?",
+        "ho già misurato la cella carni?"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testo": {
+            "type": "string",
+            "description": "Nome (anche parziale) dell'apparecchio o della zona."
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_temperatura_prepara",
+      "kind": "draft",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Prepara la lettura di temperatura di un apparecchio. La fascia, se non indicata, si deduce dall'ora. Fuori range richiede l'azione correttiva (NEEDS_ACTION se manca).",
-      "examples": ["frigo bibite 3 gradi", "la cella negativa segna -19", "il frigo pesce è a 7, ho spostato il pesce nella cella"],
-      "inputSchema": { "type": "object", "required": ["apparecchio", "valore"], "properties": {
-        "apparecchio": { "type": "string", "description": "Id o nome dell'apparecchio." },
-        "valore": { "type": "number", "description": "Temperatura letta in °C." },
-        "fascia": { "type": "string", "enum": ["apertura", "meta-giornata", "chiusura"] },
-        "azioneCorrettiva": { "type": "string", "description": "Cosa è stato fatto, obbligatoria se fuori range." } } } },
-    { "name": "haccp_pulizie_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "frigo bibite 3 gradi",
+        "la cella negativa segna -19",
+        "il frigo pesce è a 7, ho spostato il pesce nella cella"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "apparecchio",
+          "valore"
+        ],
+        "properties": {
+          "apparecchio": {
+            "type": "string",
+            "description": "Id o nome dell'apparecchio."
+          },
+          "valore": {
+            "type": "number",
+            "description": "Temperatura letta in °C."
+          },
+          "fascia": {
+            "type": "string",
+            "enum": [
+              "apertura",
+              "meta-giornata",
+              "chiusura"
+            ]
+          },
+          "azioneCorrettiva": {
+            "type": "string",
+            "description": "Cosa è stato fatto, obbligatoria se fuori range."
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_pulizie_cerca",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Mansioni di pulizia in uso (zona, frequenza, prodotto, tempo di posa, DPI) e quali risultano già registrate oggi.",
-      "examples": ["quali pulizie ci sono in cucina?", "come si pulisce l'affettatrice?"],
-      "inputSchema": { "type": "object", "properties": { "testo": { "type": "string" } } } },
-    { "name": "haccp_pulizia_prepara", "kind": "draft", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "quali pulizie ci sono in cucina?",
+        "come si pulisce l'affettatrice?"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testo": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_pulizia_prepara",
+      "kind": "draft",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Prepara la registrazione di una pulizia eseguita (una mansione del piano di pulizie).",
-      "examples": ["ho pulito l'affettatrice", "fatta la sanificazione dei piani di lavoro"],
-      "inputSchema": { "type": "object", "required": ["mansione"], "properties": { "mansione": { "type": "string", "description": "Id o nome della mansione." } } } },
-    { "name": "haccp_registri_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "ho pulito l'affettatrice",
+        "fatta la sanificazione dei piani di lavoro"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "mansione"
+        ],
+        "properties": {
+          "mansione": {
+            "type": "string",
+            "description": "Id o nome della mansione."
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_registri_cerca",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Registri a modulo attivi (cotture, abbattimento, decongelamento, olio di frittura, accettazione merce, manutenzioni, infestanti, non conformità, formazione, rifiuti e quelli del manuale) con i loro campi: chiave, etichetta, tipo, obbligatorio, opzioni.",
-      "examples": ["che campi ha il registro abbattimento?", "quali registri posso compilare?"],
-      "inputSchema": { "type": "object", "properties": { "testo": { "type": "string", "description": "Nome o id del registro." } } } },
-    { "name": "haccp_registro_prepara", "kind": "draft", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "che campi ha il registro abbattimento?",
+        "quali registri posso compilare?"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testo": {
+            "type": "string",
+            "description": "Nome o id del registro."
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_registro_prepara",
+      "kind": "draft",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Prepara una voce di un registro a modulo con i valori indicati (chiavi dei campi da haccp_registri_cerca). Applica la stessa regola di conformità dell'app: se non conforme serve l'azione correttiva. L'accettazione merce accettata crea anche il lotto in magazzino.",
-      "examples": ["arrosto cotto a 78 gradi al cuore", "abbattuto il ragù da 70 a 3 gradi in 80 minuti", "arrivata la mozzarella dal caseificio, lotto L24, scade il 30"],
-      "inputSchema": { "type": "object", "required": ["registro", "valori"], "properties": {
-        "registro": { "type": "string", "description": "Id del registro (es. cotture, abbattimento, accettazione)." },
-        "valori": { "type": "object", "description": "Valori per chiave di campo. Per le select l'id o l'etichetta; per il fornitore il nome; date AAAA-MM-GG." },
-        "azioneCorrettiva": { "type": "string" } } } },
-    { "name": "haccp_nonconformita_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "arrosto cotto a 78 gradi al cuore",
+        "abbattuto il ragù da 70 a 3 gradi in 80 minuti",
+        "arrivata la mozzarella dal caseificio, lotto L24, scade il 30"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "registro",
+          "valori"
+        ],
+        "properties": {
+          "registro": {
+            "type": "string",
+            "description": "Id del registro (es. cotture, abbattimento, accettazione)."
+          },
+          "valori": {
+            "type": "object",
+            "description": "Valori per chiave di campo. Per le select l'id o l'etichetta; per il fornitore il nome; date AAAA-MM-GG."
+          },
+          "azioneCorrettiva": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_checklist_prepara",
+      "kind": "draft",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
+      "description": "Prepara la check-list d'inizio lavoro (scheda del manuale: locali, rifiuti, utensili, celle, piani, vesti, monili, mani lavate, ferite, temperature 0/+4 °C). Servono le risposte a tutte le domande (id da haccp_registri_cerca); per ogni anomalia i numeri delle azioni correttive della scheda.",
+      "examples": [
+        "check-list fatta, tutto a posto",
+        "check-list: tutto ok tranne che le mani non erano lavate, le ho lavate"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "risposte"
+        ],
+        "properties": {
+          "checklist": {
+            "type": "string",
+            "description": "Predefinito: inizio-lavoro."
+          },
+          "risposte": {
+            "type": "object",
+            "description": "Per id di domanda: true (sì) o false (no)."
+          },
+          "azioni": {
+            "type": "object",
+            "description": "Per id di domanda con anomalia: elenco dei numeri delle azioni correttive scelte (1, 2, 3)."
+          },
+          "note": {
+            "type": "object",
+            "description": "Per id di domanda: nota facoltativa."
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_nonconformita_cerca",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Non conformità ancora aperte, con area, descrizione, azione correttiva, chi e quando.",
-      "examples": ["ci sono non conformità aperte?"],
-      "inputSchema": { "type": "object", "properties": {} } },
-    { "name": "haccp_nonconformita_prepara", "kind": "draft", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "ci sono non conformità aperte?"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "haccp_nonconformita_prepara",
+      "kind": "draft",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Prepara la chiusura di una non conformità aperta (stato aperta → chiusa, con chi e quando). Unica modifica ammessa su una voce già registrata.",
-      "examples": ["chiudi la non conformità della cella"],
-      "inputSchema": { "type": "object", "required": ["nonConformitaId"], "properties": { "nonConformitaId": { "type": "string" } } } },
-    { "name": "haccp_ricette_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "chiudi la non conformità della cella"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "nonConformitaId"
+        ],
+        "properties": {
+          "nonConformitaId": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_ricette_cerca",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Cerca le ricette per nome (anche parziale, senza accenti): porzioni, durata, conservazione, ingredienti con dosi e collegamento al magazzino, allergeni ereditati, food cost totale e per porzione.",
-      "examples": ["quanto costa una porzione di ragù?", "che allergeni ha la cacio e pepe?"],
-      "inputSchema": { "type": "object", "properties": { "testo": { "type": "string" } } } },
-    { "name": "haccp_articoli_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "quanto costa una porzione di ragù?",
+        "che allergeni ha la cacio e pepe?"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testo": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_articoli_cerca",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Articoli di magazzino: categoria, unità, prezzo per unità, allergeni, fornitore abituale e lotti disponibili.",
-      "examples": ["quanto paghiamo il pecorino?", "che lotti di passata abbiamo?"],
-      "inputSchema": { "type": "object", "properties": { "testo": { "type": "string" } } } },
-    { "name": "haccp_lotti_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "quanto paghiamo il pecorino?",
+        "che lotti di passata abbiamo?"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testo": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_lotti_cerca",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Cerca i lotti per codice, prodotto o fornitore, in ordine di scadenza (FEFO), con stato di scadenza (ok, in-scadenza, scaduto).",
-      "examples": ["cosa scade questa settimana?", "lotti di mozzarella disponibili"],
-      "inputSchema": { "type": "object", "properties": { "testo": { "type": "string" }, "soloDisponibili": { "type": "boolean", "description": "Predefinito: true." } } } },
-    { "name": "haccp_tracciabilita_leggi", "kind": "read", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "cosa scade questa settimana?",
+        "lotti di mozzarella disponibili"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testo": {
+            "type": "string"
+          },
+          "soloDisponibili": {
+            "type": "boolean",
+            "description": "Predefinito: true."
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_tracciabilita_leggi",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Tracciabilità di un lotto: a monte (ingredienti, loro lotti e fornitori) e a valle (produzioni che lo hanno usato). Per un richiamo di prodotto.",
-      "examples": ["dove abbiamo usato il lotto L2411-07?", "da dove viene il ragù di ieri?"],
-      "inputSchema": { "type": "object", "required": ["lotto"], "properties": { "lotto": { "type": "string", "description": "Id o codice del lotto." } } } },
-    { "name": "haccp_produzione_prepara", "kind": "draft", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "dove abbiamo usato il lotto L2411-07?",
+        "da dove viene il ragù di ieri?"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "lotto"
+        ],
+        "properties": {
+          "lotto": {
+            "type": "string",
+            "description": "Id o codice del lotto."
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_produzione_prepara",
+      "kind": "draft",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Prepara una produzione da ricetta: dosi riportate alle porzioni, lotto di ogni ingrediente (FEFO o quello indicato), allergeni, food cost, lotto del prodotto finito con scadenza ed etichetta.",
-      "examples": ["ho preparato 4 porzioni di cacio e pepe", "fatto il ragù, 20 porzioni, con la passata lotto PS-12"],
-      "inputSchema": { "type": "object", "required": ["ricetta"], "properties": {
-        "ricetta": { "type": "string", "description": "Id o nome della ricetta." },
-        "porzioni": { "type": "number" },
-        "quantita": { "type": "string", "description": "Quantità prodotta in testo libero (es. 5 kg)." },
-        "lotti": { "type": "array", "description": "Lotti scelti dalla persona per alcuni ingredienti.", "items": { "type": "object", "properties": {
-          "ingrediente": { "type": "string" }, "lotto": { "type": "string", "description": "Id o codice del lotto." } } } } } } },
-    { "name": "haccp_lotto_prepara", "kind": "draft", "roles": ["operatore", "admin"], "status": "implemented",
+      "examples": [
+        "ho preparato 4 porzioni di cacio e pepe",
+        "fatto il ragù, 20 porzioni, con la passata lotto PS-12"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "ricetta"
+        ],
+        "properties": {
+          "ricetta": {
+            "type": "string",
+            "description": "Id o nome della ricetta."
+          },
+          "porzioni": {
+            "type": "number"
+          },
+          "quantita": {
+            "type": "string",
+            "description": "Quantità prodotta in testo libero (es. 5 kg)."
+          },
+          "lotti": {
+            "type": "array",
+            "description": "Lotti scelti dalla persona per alcuni ingredienti.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "ingrediente": {
+                  "type": "string"
+                },
+                "lotto": {
+                  "type": "string",
+                  "description": "Id o codice del lotto."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_lotto_prepara",
+      "kind": "draft",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "implemented",
       "description": "Prepara la chiusura di un lotto: esaurito (usato tutto) o smaltito (eliminato, es. scaduto). Un lotto non si cancella mai.",
-      "examples": ["la mozzarella L24 è finita", "butta il lotto scaduto di panna"],
-      "inputSchema": { "type": "object", "required": ["lotto", "stato"], "properties": {
-        "lotto": { "type": "string" }, "stato": { "type": "string", "enum": ["esaurito", "smaltito"] } } } },
-
-    { "name": "haccp_report_prepara", "kind": "draft", "roles": ["admin"], "status": "planned",
+      "examples": [
+        "la mozzarella L24 è finita",
+        "butta il lotto scaduto di panna"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "lotto",
+          "stato"
+        ],
+        "properties": {
+          "lotto": {
+            "type": "string"
+          },
+          "stato": {
+            "type": "string",
+            "enum": [
+              "esaurito",
+              "smaltito"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_report_prepara",
+      "kind": "draft",
+      "roles": [
+        "admin"
+      ],
+      "status": "planned",
       "description": "Prepara il PDF dei registri di un periodo (stesso report di Esporta), da scaricare dopo la conferma.",
-      "examples": ["mandami il report temperature di novembre"],
-      "inputSchema": { "type": "object", "required": ["dal", "al"], "properties": { "dal": { "type": "string" }, "al": { "type": "string" }, "registri": { "type": "array", "items": { "type": "string" } } } } },
-    { "name": "haccp_ricetta_prepara", "kind": "draft", "roles": ["admin"], "status": "planned",
+      "examples": [
+        "mandami il report temperature di novembre"
+      ],
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "dal",
+          "al"
+        ],
+        "properties": {
+          "dal": {
+            "type": "string"
+          },
+          "al": {
+            "type": "string"
+          },
+          "registri": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_ricetta_prepara",
+      "kind": "draft",
+      "roles": [
+        "admin"
+      ],
+      "status": "planned",
       "description": "Prepara una ricetta nuova (ingredienti dal magazzino con dosi, porzioni, durata, conservazione).",
-      "inputSchema": { "type": "object", "required": ["nome"], "properties": { "nome": { "type": "string" } } } },
-    { "name": "haccp_articolo_prepara", "kind": "draft", "roles": ["admin"], "status": "planned",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "nome"
+        ],
+        "properties": {
+          "nome": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_articolo_prepara",
+      "kind": "draft",
+      "roles": [
+        "admin"
+      ],
+      "status": "planned",
       "description": "Prepara un articolo di magazzino nuovo o la modifica di prezzo, unità o allergeni.",
-      "inputSchema": { "type": "object", "required": ["nome"], "properties": { "nome": { "type": "string" } } } },
-    { "name": "haccp_giacenze_riepilogo", "kind": "read", "roles": ["operatore", "admin"], "status": "planned",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "nome"
+        ],
+        "properties": {
+          "nome": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "name": "haccp_giacenze_riepilogo",
+      "kind": "read",
+      "roles": [
+        "operatore",
+        "admin"
+      ],
+      "status": "planned",
       "description": "Giacenze di magazzino per articolo (modulo Magazzino, fase M2: carichi e scarichi).",
-      "inputSchema": { "type": "object", "properties": { "testo": { "type": "string" } } } }
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "testo": {
+            "type": "string"
+          }
+        }
+      }
+    }
   ]
 }

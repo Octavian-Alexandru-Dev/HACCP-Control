@@ -18,6 +18,7 @@ import { allRegisters } from "./registers";
 import { planCustomRegisters } from "./plan";
 import { fetchSupplierNames } from "./suppliers";
 import { fetchSignatures } from "./staffProfile";
+import { useLogo, DEFAULT_LOGO } from "./branding";
 
 // Registri a modulo esportabili (registers.js, più quelli del manuale del
 // locale) + le Produzioni, che usano la stessa collection con una forma
@@ -43,6 +44,7 @@ export default function Report({ onBack, planDoc = null }) {
   const customDefs = planCustomRegisters(planDoc);
   const REPORTABLE_REGISTERS = reportableRegisters(customDefs);
   const session = useStaffSession();
+  const logo = useLogo(true);
   const [zones, setZones] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
   const [{ from, to }, setRange] = useState(defaultRange);
@@ -56,8 +58,11 @@ export default function Report({ onBack, planDoc = null }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
-  useEffect(() => subscribeZones(setZones, (err) => console.error("[report] Errore lettura zone:", err)), []);
-  useEffect(() => subscribeEquipment(setEquipmentList, (err) => console.error("[report] Errore lettura apparecchiature:", err)), []);
+  // Il PDF si genera solo con zone e apparecchi già letti: altrimenti
+  // nomi, zone e range uscirebbero "—" (pulsante premuto subito).
+  const [loaded, setLoaded] = useState({ zones: false, equipment: false });
+  useEffect(() => subscribeZones((z) => { setZones(z); setLoaded((l) => ({ ...l, zones: true })); }, (err) => console.error("[report] Errore lettura zone:", err)), []);
+  useEffect(() => subscribeEquipment((e) => { setEquipmentList(e); setLoaded((l) => ({ ...l, equipment: true })); }, (err) => console.error("[report] Errore lettura apparecchiature:", err)), []);
 
   const equipmentOptions = useMemo(
     () => (zoneId === "all" ? equipmentList : equipmentByZone(equipmentList, zoneId)),
@@ -122,6 +127,10 @@ export default function Report({ onBack, planDoc = null }) {
         customRegisters: customDefs,
         suppliers: await fetchSupplierNames(registerEntries),
         signatures,
+        // Logo del locale e range degli apparecchi per l'intestazione e la
+        // griglia delle temperature (PrintReport.jsx).
+        logo: logo === DEFAULT_LOGO ? null : logo,
+        equipment: equipmentList.map(({ id, name, tMin, tMax }) => ({ id, name, tMin, tMax })),
       };
 
       sessionStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
@@ -186,7 +195,7 @@ export default function Report({ onBack, planDoc = null }) {
             </div>
           )}
 
-          <PrimaryButton onClick={generate} disabled={busy} style={{ width: "100%", justifyContent: "center" }}>
+          <PrimaryButton onClick={generate} disabled={busy || !loaded.zones || !loaded.equipment} style={{ width: "100%", justifyContent: "center" }}>
             <FileDown size={16} /> {busy ? "Generazione…" : "Genera PDF"}
           </PrimaryButton>
         </div>

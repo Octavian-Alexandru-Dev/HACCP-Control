@@ -9,6 +9,7 @@ import { onSnapshot } from "firebase/firestore";
 import { staffDocRef } from "./staffProfile";
 import { auth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "./firebase-auth";
 import { Logo, TYPE, SPACE } from "./shared";
+import CompanyLogo from "./CompanyLogo.jsx";
 
 // - "loading": don't know yet whether the user is authenticated / don't know their role yet
 // - "signed-out": no authenticated user
@@ -76,7 +77,8 @@ export function StaffLoginScreen() {
   return (
     <div className="hc-root" style={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center", padding: 20 }}>
       <form onSubmit={submit} className="hc-card" style={{ padding: "36px 30px", width: "100%", maxWidth: 340 }}>
-        <div style={{ display: "flex", justifyContent: "center", marginBottom: 22 }}>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, marginBottom: 22 }}>
+          <CompanyLogo height={72} live={false} />
           <Logo size={26} />
         </div>
 

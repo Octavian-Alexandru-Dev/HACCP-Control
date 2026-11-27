@@ -50,6 +50,7 @@ const tsToDate = (v) => (v && typeof v.toDate === "function" ? v.toDate() : v ? 
 export function derivedControls(cleaningTasks) {
   const controls = [
     { id: "auto-temperature", title: "Temperature frigo e congelatori", register: "temperature", frequency: { type: "giornaliera", moments: ["apertura", "chiusura"] } },
+    { id: "auto-inizio-lavoro", title: "Check-list inizio lavoro", register: "inizio-lavoro", frequency: { type: "giornaliera", moments: ["apertura"] } },
   ];
   for (const t of cleaningTasks.filter((x) => x.active !== false)) {
     const type = t.frequency || "giornaliera";

@@ -36,6 +36,18 @@ test.describe("Anagrafica (admin)", () => {
     await expect(page.getByText(EQUIPMENT_NAME, { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(`${ZONE_NAME} · 0° / 4°C`)).toBeVisible();
 
+    // Nomi distinti: un secondo apparecchio con lo stesso nome (anche con
+    // maiuscole diverse) viene rifiutato con un suggerimento.
+    await page.getByRole("button", { name: /^nuovo$/i }).click();
+    await page.getByLabel(/nome apparecchio/i).fill(EQUIPMENT_NAME.toUpperCase());
+    await page.getByLabel(/^zona$/i).selectOption({ label: ZONE_NAME });
+    await page.getByLabel(/temperatura minima/i).fill("-22");
+    await page.getByLabel(/temperatura massima/i).fill("-18");
+    await page.getByRole("button", { name: /^salva$/i }).click();
+    await expect(page.getByText(/esiste già un apparecchio chiamato/i)).toBeVisible();
+    await page.getByRole("button", { name: /^annulla$/i }).click();
+    await expect(page.getByText(EQUIPMENT_NAME, { exact: true })).toHaveCount(1);
+
     // Eliminare chiede conferma: annullando l'apparecchio resta.
     page.once("dialog", (d) => d.dismiss());
     await page.getByRole("button", { name: `Elimina ${EQUIPMENT_NAME}` }).click();

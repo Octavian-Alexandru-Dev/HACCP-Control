@@ -10,6 +10,7 @@
 import React, { useState } from "react";
 import { ChevronRight, ChevronUp, ChevronDown, Eye, EyeOff, LogOut, SlidersHorizontal, Check, RotateCcw, Home } from "lucide-react";
 import { Logo, TYPE, SPACE } from "./shared";
+import CompanyLogo from "./CompanyLogo.jsx";
 import { staffLogout } from "./staff-shared";
 import { updateNavPrefs } from "./staffProfile";
 
@@ -154,7 +155,10 @@ export function AppLayout({ wide, groups, activeKey, onChoose, session, children
   return (
     <div className="hc-root" style={{ display: "grid", gridTemplateColumns: `${editing ? 360 : 264}px minmax(0, 1fr)`, minHeight: "100vh", background: "var(--bg)" }}>
       <aside className="hc-no-print" style={{ borderRight: "1px solid var(--line)", background: "var(--card)", padding: `${SPACE.xl}px ${SPACE.md}px`, position: "sticky", top: 0, height: "100vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: SPACE.lg }}>
-        <div style={{ padding: "0 10px" }}><Logo size={22} /></div>
+        <div style={{ padding: "0 10px", display: "flex", flexDirection: "column", gap: SPACE.md }}>
+          <CompanyLogo height={64} />
+          <Logo size={20} />
+        </div>
         <div style={{ flex: 1 }}>
           <NavList groups={groups} activeKey={activeKey} onChoose={onChoose} session={session} compact onEditingChange={setEditing} />
         </div>

@@ -65,10 +65,13 @@ Regole:
    critico, monitoraggio, azione correttiva e verifica.
 8. controls: ogni controllo che il personale deve eseguire e registrare.
    - register: usa un registro dell'app quando corrisponde
-     (temperature, pulizie, cotture, abbattimento, decongelamento, olio,
-     accettazione, manutenzione, infestanti, nonconformita, formazione,
+     (temperature, pulizie, inizio-lavoro, cotture, abbattimento,
+     decongelamento, olio, accettazione, manutenzione, infestanti, nonconformita, formazione,
      rifiuti, produzione). Solo se nessuno corrisponde, crea un
      customRegister e usa il suo id.
+   - inizio-lavoro: la check-list d'inizio lavoro (locali, utensili,
+     celle, igiene personale, temperature 0/+4 °C), di solito giornaliera
+     in apertura.
    - temperature: elenca gli apparecchi in equipmentIds (vuoto = tutti).
    - pulizie: un controllo per mansione con cleaningTaskId.
    - frequency: giornaliera (con moments apertura/servizio/chiusura e,

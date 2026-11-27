@@ -2,9 +2,11 @@
 // arriva (vedi StaffHome.jsx), ma le regole Firestore non impongono questo
 // confine (§ firestore.rules) — è la UI a farlo, come nel resto del progetto.
 import React, { useState, useEffect, useRef } from "react";
+import LogoPanel from "./LogoPanel.jsx";
+import { normalize } from "./core/lotLogic.js";
 import { Plus, Trash2, Snowflake, Pencil, X, Check, SprayCan, Truck, Download, Upload, BookText, FileJson, AlertTriangle } from "lucide-react";
 import {
-  TopBar, Field, TextInput, Select, PrimaryButton, SecondaryButton, IconButton, EmptyState, TYPE, SPACE,
+  TopBar, Field, TextInput, Select, PrimaryButton, SecondaryButton, IconButton, EmptyState, ErrorLine, TYPE, SPACE,
 } from "./shared";
 import { subscribeZones, createZone, renameZone, deleteZone } from "./zones";
 import {
@@ -105,14 +107,22 @@ export function ZonesPanel({ zones, equipmentList }) {
 
 const EMPTY_EQUIPMENT_FORM = { name: "", zoneId: "", tMin: "", tMax: "" };
 
-function EquipmentForm({ zones, initial, onSubmit, onCancel }) {
+// Nomi distinti: sul registro e nel report ogni lettura si riconosce dal
+// nome dell'apparecchio (due "Freezer" in cucina diventano "Freezer 1
+// cucina" e "Freezer 2 cucina").
+function EquipmentForm({ zones, initial, onSubmit, onCancel, otherNames = [] }) {
   const [form, setForm] = useState(initial || EMPTY_EQUIPMENT_FORM);
+  const [error, setError] = useState("");
 
   const submit = (e) => {
     e.preventDefault();
     const tMin = parseFloat(String(form.tMin).replace(",", "."));
     const tMax = parseFloat(String(form.tMax).replace(",", "."));
     if (!form.name.trim() || !form.zoneId || !Number.isFinite(tMin) || !Number.isFinite(tMax) || tMin > tMax) return;
+    if (otherNames.some((n) => normalize(n) === normalize(form.name))) {
+      setError(`Esiste già un apparecchio chiamato "${form.name.trim()}": dagli un nome distinto (es. "${form.name.trim()} 2").`);
+      return;
+    }
     onSubmit({ name: form.name.trim(), zoneId: form.zoneId, tMin, tMax });
   };
 
@@ -135,6 +145,7 @@ function EquipmentForm({ zones, initial, onSubmit, onCancel }) {
           <TextInput inputMode="decimal" value={form.tMax} onChange={(e) => setForm({ ...form, tMax: e.target.value })} placeholder="4" />
         </Field>
       </div>
+      <ErrorLine>{error}</ErrorLine>
       <div style={{ display: "flex", gap: SPACE.sm }}>
         <PrimaryButton type="submit">Salva</PrimaryButton>
         {onCancel && <SecondaryButton type="button" onClick={onCancel}>Annulla</SecondaryButton>}
@@ -181,6 +192,7 @@ export function EquipmentPanel({ zones, equipmentList }) {
       {adding && (
         <EquipmentForm
           zones={zones}
+          otherNames={equipmentList.map((e) => e.name)}
           onSubmit={(values) => { createEquipment(values).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err)); setAdding(false); }}
           onCancel={() => setAdding(false)}
         />
@@ -195,6 +207,7 @@ export function EquipmentPanel({ zones, equipmentList }) {
               <EquipmentForm
                 key={equipment.id}
                 zones={zones}
+                otherNames={equipmentList.filter((e) => e.id !== equipment.id).map((e) => e.name)}
                 initial={{ name: equipment.name, zoneId: equipment.zoneId, tMin: String(equipment.tMin), tMax: String(equipment.tMax) }}
                 onSubmit={(values) => { updateEquipment(equipment.id, values).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err)); setEditingId(null); }}
                 onCancel={() => setEditingId(null)}
@@ -626,6 +639,7 @@ export default function Admin({ onBack, planDoc, focusPlan = false }) {
       <TopBar title="Anagrafica" onBack={onBack} />
       <div style={{ maxWidth: 720, margin: "0 auto", padding: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.lg }}>
         <PlanPanel planDoc={planDoc} focus={focusPlan} />
+        <LogoPanel />
         <ZonesPanel zones={zones} equipmentList={equipmentList} />
         <EquipmentPanel zones={zones} equipmentList={equipmentList} />
         <CleaningTasksPanel zones={zones} tasks={cleaningTasks} />
