@@ -120,6 +120,11 @@ e l'assistente prepara la **scheda di produzione** già compilata:
 ricetta riconosciuta, lotti abbinati, quantità scalate dalle dosi, lotto
 del prodotto finito ed etichetta. L'operatore conferma con un tocco.
 
+> **Architettura decisa** (27/11/2026): il bot è un servizio a sé stante e
+> ogni app espone le proprie funzioni rispettando un'interfaccia comune
+> (MCP, nomi, bozza → conferma, risposta ed errori comuni, test di
+> contratto): [`bot/interfaccia-comune.md`](./bot/interfaccia-comune.md).
+
 ### 4.2 Come funziona
 
 1. **Input**: testo, oppure voce (dettatura del sistema o trascrizione:

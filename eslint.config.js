@@ -31,7 +31,7 @@ export default [
     settings: { react: { version: "detect" } },
   },
   {
-    files: ["scripts/**/*.js", "tests/**/*.js", "playwright.config.js", "vite.config.js"],
+    files: ["scripts/**/*.js", "tests/**/*.js", "bot/**/*.js", "playwright.config.js", "vite.config.js"],
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: globals.node },
   },
   {

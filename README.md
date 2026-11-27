@@ -603,7 +603,7 @@ Per collegarsi a un progetto Firebase reale: copia `.env.example` in
 
 ## Test
 
-39 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
+41 test Playwright (39 E2E più 2 di contratto sull'interfaccia del bot), eseguiti contro l'emulatore e mai contro un
 progetto reale. Ogni funzionalità e ogni correzione arriva con il suo test
 di contratto:
 
@@ -611,6 +611,7 @@ di contratto:
 |---|---|
 | `magazzino` | articolo (validazione, prezzo, allergeni, modifica); accettazione merce → lotto collegato all'articolo con prezzo; food cost del ragù (1,28 € a porzione); produzione da 20 porzioni con dosi raddoppiate, lotto FEFO dell'articolo preselezionato anche se i lotti arrivano dopo, food cost 25,60 € registrato |
 | `magazzino-rigoroso` (progetto `piano`, da solo) | con "Ingredienti solo da magazzino" acceso: niente ingrediente "scritto a mano", merce fuori anagrafica rifiutata, nessuna voce scritta |
+| `bot-contract` | il manifest del bot rispetta l'interfaccia comune; il validatore rifiuta prefisso errato, scrittura diretta senza bozza, strumenti obbligatori mancanti, verbi non comuni, duplicati, versione d'interfaccia e regole di dominio mancanti |
 | `home-nav` | Home con la situazione per area (lettura appena fatta, lotti in scadenza, registri); barra laterale fissa con voce attiva; "Apri" di un'area; personalizzazione del menù (nascondi, sposta, persistenza dopo ricaricamento, ripristina); Home su telefono |
 | `dashboard` | controlli di base, indicatori, gruppi per momento, nessun linguaggio punitivo, scadenze, azioni rapide, navigazione; telefono senza scorrimento laterale e righe ≥ 48px |
 | `piano-haccp` (progetto Playwright separato, gira da solo dopo gli altri) | file non valido → errori e nulla importato; importazione → anagrafiche create → intestazione e calendario in dashboard → controllo del manuale con istruzioni e CCP → regola di non conformità del registro personalizzato → "Fatto" → limiti del manuale applicati → Piano HACCP consultabile → rimozione |
@@ -638,6 +639,12 @@ lotto…" → scheda di produzione e tracciabilità compilate) e food cost
 automatico dalle dosi delle ricette: vedi il documento di lavoro
 [`docs/brainstorming-magazzino-assistente.md`](docs/brainstorming-magazzino-assistente.md)
 e [ROADMAP.md](./ROADMAP.md).
+
+L'assistente sarà un servizio a sé stante. Ogni app dell'ecosistema gli
+espone le proprie funzioni rispettando un'**interfaccia comune**:
+[`docs/bot/interfaccia-comune.md`](docs/bot/interfaccia-comune.md). Il
+manifest di HACCP Control è [`bot/haccp.manifest.json`](bot/haccp.manifest.json),
+verificato dal test di contratto `tests/bot-contract.spec.js`.
 
 ## Ecosistema e infrastruttura
 

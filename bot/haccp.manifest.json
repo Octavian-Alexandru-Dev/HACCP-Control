@@ -1,0 +1,42 @@
+{
+  "interfaceVersion": "1.0",
+  "app": "haccp",
+  "appVersion": "0.2.0",
+  "description": "HACCP Control: registri di autocontrollo (temperature, pulizie, cotture, abbattimento, accettazione merce, non conformità…), lotti e tracciabilità, ricette e produzioni con etichetta, piano HACCP del locale.",
+  "instructions": [
+    "Non inventare mai un valore misurato (temperatura, composti polari, dosi): se la persona non lo dice, chiedilo.",
+    "Un valore fuori dal range o dal limite critico si registra comunque, ma serve l'azione correttiva: se manca, chiedila (errore NEEDS_ACTION).",
+    "Ogni scrittura è una bozza da far confermare alla persona: mostra il summary e attendi la conferma esplicita.",
+    "Per gli ingredienti proponi i lotti in ordine di scadenza (FEFO) e segnala quelli in scadenza o scaduti.",
+    "Non usare mai linguaggio punitivo sulle pulizie: si registra ciò che è stato fatto, mai ciò che manca."
+  ],
+  "tools": [
+    { "name": "haccp_info", "kind": "read", "roles": ["operatore", "admin"], "status": "planned",
+      "description": "Restituisce nome, versioni, descrizione e istruzioni di dominio di HACCP Control.",
+      "inputSchema": { "type": "object", "properties": {} } },
+    { "name": "haccp_bozza_conferma", "kind": "commit", "roles": ["operatore", "admin"], "status": "planned",
+      "description": "Esegue la scrittura preparata da uno strumento 'prepara', dopo la conferma esplicita della persona.",
+      "inputSchema": { "type": "object", "required": ["draftId"], "properties": { "draftId": { "type": "string" } } } },
+    { "name": "haccp_bozza_annulla", "kind": "draft", "roles": ["operatore", "admin"], "status": "planned",
+      "description": "Scarta una bozza non confermata. Non scrive nulla nei registri.",
+      "inputSchema": { "type": "object", "required": ["draftId"], "properties": { "draftId": { "type": "string" } } } },
+    { "name": "haccp_ricette_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "planned",
+      "description": "Cerca le ricette per nome (anche parziale, senza accenti): ingredienti, porzioni, allergeni e food cost.",
+      "inputSchema": { "type": "object", "required": ["testo"], "properties": { "testo": { "type": "string" } } } },
+    { "name": "haccp_lotti_cerca", "kind": "read", "roles": ["operatore", "admin"], "status": "planned",
+      "description": "Cerca i lotti in magazzino per codice, prodotto, articolo o fornitore, in ordine di scadenza.",
+      "inputSchema": { "type": "object", "properties": { "testo": { "type": "string" }, "soloDisponibili": { "type": "boolean" } } } },
+    { "name": "haccp_produzione_prepara", "kind": "draft", "roles": ["operatore", "admin"], "status": "planned",
+      "description": "Prepara la bozza di una produzione da ricetta: porzioni, dosi riportate, lotti FEFO (o quelli indicati), allergeni, food cost.",
+      "inputSchema": { "type": "object", "required": ["ricettaId"], "properties": {
+        "ricettaId": { "type": "string" }, "porzioni": { "type": "number" },
+        "lotti": { "type": "array", "items": { "type": "object", "properties": { "ingrediente": { "type": "string" }, "lottoId": { "type": "string" } } } } } } },
+    { "name": "haccp_temperatura_prepara", "kind": "draft", "roles": ["operatore", "admin"], "status": "planned",
+      "description": "Prepara la bozza di una lettura di temperatura per un apparecchio; fuori range richiede l'azione correttiva.",
+      "inputSchema": { "type": "object", "required": ["apparecchio", "valore"], "properties": {
+        "apparecchio": { "type": "string" }, "valore": { "type": "number" }, "azioneCorrettiva": { "type": "string" } } } },
+    { "name": "haccp_oggi_riepilogo", "kind": "read", "roles": ["operatore", "admin"], "status": "planned",
+      "description": "Riepilogo della giornata: controlli da fare e fatti, non conformità aperte, lotti in scadenza.",
+      "inputSchema": { "type": "object", "properties": {} } }
+  ]
+}
