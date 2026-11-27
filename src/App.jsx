@@ -15,7 +15,7 @@
 // case-insensitive and "./DemoData" resolved to demoData.js (blank page).
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
-  ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, Sparkles, ChefHat, Boxes, BookOpen, BookMarked, BookText, Package,
+  ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, Sparkles, ChefHat, Boxes, BookOpen, BookMarked, BookText, Package, Settings as SettingsIcon,
 } from "lucide-react";
 import { useUrlState, FALLBACK_STYLE, useWide } from "./shared";
 import { AppLayout } from "./Navigation";
@@ -29,6 +29,7 @@ import { usePlanDoc, planCustomRegisters } from "./plan";
 import { MOMENT_TO_SLOT } from "./schedule";
 import { DEMO_TOOLS } from "./env";
 import SyncBanner from "./SyncBanner.jsx";
+import { applyAppearance } from "./appearance";
 
 const Dashboard = lazy(() => import("./Dashboard.jsx"));
 const TemperatureCheck = lazy(() => import("./TemperatureCheck.jsx"));
@@ -46,6 +47,7 @@ const Guide = lazy(() => import("./Guide.jsx"));
 const Label = lazy(() => import("./Label.jsx"));
 const PlanView = lazy(() => import("./PlanView.jsx"));
 const Products = lazy(() => import("./Products.jsx"));
+const Settings = lazy(() => import("./Settings.jsx"));
 
 function AppShell() {
   const session = useStaffSession();
@@ -62,6 +64,11 @@ function AppShell() {
   const planDoc = usePlanDoc(ready);
   const wide = useWide();
   const customDefs = planCustomRegisters(planDoc);
+
+  // Tema personale salvato sull'account: vince su quello ricordato dal
+  // dispositivo (es. tablet condiviso, dopo che un collega ha cambiato tema).
+  const savedAppearance = ready ? session.appearance : null;
+  useEffect(() => { if (savedAppearance) applyAppearance(savedAppearance); }, [savedAppearance?.theme, savedAppearance?.mode]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => (ready ? subscribeModules(setModules, (err) => console.error("[app] Errore moduli:", err)) : undefined), [ready]);
 
@@ -109,6 +116,7 @@ function AppShell() {
         canAdmin && DEMO_TOOLS && { key: "demo", label: "Dati demo", icon: Sparkles, area: "demo" },
         canOperate && { key: "guida", label: "Guida HACCP", icon: BookOpen, area: "guida" },
         ready && { key: "profilo", label: "Profilo", icon: UserCircle, area: "profilo" },
+        ready && { key: "impostazioni", label: "Impostazioni", icon: SettingsIcon, area: "impostazioni", pinned: true },
       ].filter(Boolean),
     },
   ];
@@ -159,6 +167,7 @@ function AppShell() {
           case "report": return canAdmin ? <Report onBack={onBack} planDoc={planDoc} /> : dashboard;
           case "demo": return canAdmin && DEMO_TOOLS ? <DemoData onBack={onBack} /> : dashboard;
           case "profilo": return <Profile onBack={onBack} />;
+          case "impostazioni": return <Settings groups={groups} session={session} onBack={onBack} />;
           default: return dashboard;
         }
       })()}

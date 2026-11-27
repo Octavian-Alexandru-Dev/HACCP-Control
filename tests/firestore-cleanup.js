@@ -82,6 +82,34 @@ export async function resetNavPrefsByName(name) {
     console.error("[test cleanup] Reset navPrefs fallito:", err.message || err);
   }
 }
+// Riporta al tema predefinito un utente (appearance nel suo staff/{uid}),
+// cercato per nome. Usato da settings.spec.js.
+export async function resetAppearanceByName(name) {
+  const { updateDoc } = await import("firebase/firestore");
+  try {
+    await ensureSignedIn();
+    const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+    await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { appearance: null })));
+  } catch (err) {
+    console.error("[test cleanup] Reset appearance fallito:", err.message || err);
+  }
+}
+
+// Aspetto salvato sul server per un utente (settings.spec.js).
+export async function appearanceByName(name) {
+  await ensureSignedIn();
+  const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+  return snap.docs[0]?.data().appearance || null;
+}
+
+// settings/inventory.strictIngredients sul server (magazzino-rigoroso.spec.js).
+export async function strictIngredientsOnServer() {
+  const { getDoc, doc } = await import("firebase/firestore");
+  await ensureSignedIn();
+  const snap = await getDoc(doc(db, "settings", "inventory"));
+  return snap.exists() ? snap.data().strictIngredients === true : false;
+}
+
 export const deleteTestProductByName = (name) => deleteWhere("products", "name", name);
 
 // Toglie la firma salvata da un utente (cercato per nome): profile-signature.spec.js.

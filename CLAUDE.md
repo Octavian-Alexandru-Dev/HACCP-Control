@@ -110,6 +110,15 @@ Note:
   settimanale in `PrintReport.jsx`. Il report temperature è la griglia di
   `src/core/temperatureGrid.js` (colonne 10/13/18/21): i test contano le
   letture con `getByTestId("temperature-reading")`.
+- Temi (`src/themes.js`): gli stessi del menù (stessi id), ognuno con
+  `light` e `dark`; i colori arrivano ai componenti solo come variabili
+  CSS (`var(--bg)`, `var(--font-body)`…) scritte da GlobalStyle. Niente
+  colori fissi nelle schermate dell'app (le schede di stampa invece sì,
+  sempre su bianco). `tests/settings.spec.js` verifica i contrasti AA di
+  ogni tema: un tema nuovo deve passarli.
+- Le impostazioni personali (tema, menu laterale) stanno in
+  `staff/{uid}` (`appearance`, `navPrefs`) e si modificano in
+  Impostazioni (`Settings.jsx`), non nella barra laterale.
 - Quando aggiungi una nuova feature UI, aggiungi o estendi uno spec in
   `tests/` accanto ad essa.
 

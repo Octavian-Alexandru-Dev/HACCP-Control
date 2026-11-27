@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_ADMIN, SUPPLIER_CASEIFICIO } from "./test-env";
-import { deleteTestRegisterEntriesByProduct } from "./firestore-cleanup";
+import { deleteTestRegisterEntriesByProduct, strictIngredientsOnServer } from "./firestore-cleanup";
 
 // "Ingredienti solo da magazzino" (settings/inventory.strictIngredients):
 // impostazione globale, quindi gira nel progetto Playwright "piano", da
@@ -16,6 +16,9 @@ test("modalità rigorosa: niente ingredienti scritti a mano né merce fuori anag
   await expect(strict).toBeEnabled({ timeout: 10_000 });
   try {
     await strict.check();
+    // Scrittura non attesa dall'app (offline-first): prima di cambiare
+    // pagina aspetta che sia arrivata al server.
+    await expect.poll(strictIngredientsOnServer, { timeout: 10_000 }).toBe(true);
 
     await page.goto("/?sezione=ricette");
     await expect(page.getByText(/ingredienti solo da magazzino: attivo/i)).toBeVisible({ timeout: 10_000 });
@@ -34,6 +37,7 @@ test("modalità rigorosa: niente ingredienti scritti a mano né merce fuori anag
     await page.goto("/?sezione=articoli");
     await page.getByLabel("Ingredienti solo da magazzino").uncheck();
     await expect(page.getByLabel("Ingredienti solo da magazzino")).not.toBeChecked();
+    await expect.poll(strictIngredientsOnServer, { timeout: 10_000 }).toBe(false);
     await deleteTestRegisterEntriesByProduct(UNKNOWN);
   }
 });

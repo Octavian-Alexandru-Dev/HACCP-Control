@@ -3,6 +3,8 @@
 // digital signature stamped on PDF reports (Report.jsx).
 import { doc, updateDoc, getDoc } from "firebase/firestore";
 import { db } from "./firebase-db";
+import { applyAppearance } from "./appearance";
+import { normalizeAppearance } from "./themes";
 
 export function staffDocRef(uid) {
   return doc(db, "staff", uid);
@@ -31,4 +33,12 @@ export async function fetchSignatures(userIds) {
 // quella degli altri. `null` = torna all'ordine predefinito.
 export async function updateNavPrefs(uid, navPrefs) {
   return updateDoc(staffDocRef(uid), { navPrefs });
+}
+
+// Aspetto personale (tema + chiaro/scuro, vedi themes.js): si applica
+// subito su questo dispositivo (ottimistico) e si salva sull'utente.
+export async function saveAppearance(uid, value) {
+  const next = normalizeAppearance(value);
+  applyAppearance(next);
+  return updateDoc(staffDocRef(uid), { appearance: next });
 }

@@ -32,7 +32,9 @@ test("genera un report PDF con le voci registrate nel periodo", async ({ page, c
   await popup.waitForLoadState();
 
   await expect(popup.getByText("Report HACCP")).toBeVisible({ timeout: 10_000 });
-  await expect(popup.getByText(`${VALUE.replace(".", ",")} °C`)).toBeVisible();
+  // .first(): il valore ha 10 varianti, un'esecuzione precedente sullo
+  // stesso emulatore può aver lasciato la stessa lettura.
+  await expect(popup.getByText(`${VALUE.replace(".", ",")} °C`).first()).toBeVisible();
   // Formato della scheda del manuale: un blocco per giorno, colonne 10/13/18/21,
   // una riga per apparecchio (nome, zona, range), firma del responsabile.
   const day = popup.getByTestId("temperature-day").filter({ hasText: `${VALUE.replace(".", ",")} °C` });

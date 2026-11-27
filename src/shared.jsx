@@ -15,8 +15,13 @@
 // palette, for kitchens with dim light at closing time.
 // Colors are exposed as CSS custom properties (see GlobalStyle) so dark mode
 // is a media query, not a second copy of every value in JS.
+// The palette above is the default; every user can pick one of the menu's
+// themes and light/dark/automatic in Impostazioni (themes.js,
+// appearance.js, Settings.jsx): GlobalStyle writes that theme's variables.
 import React, { useState, useEffect, useCallback, useRef, useId } from "react";
 import { ShieldCheck } from "lucide-react";
+import { useAppearance } from "./appearance";
+import { appearanceCss, DEFAULT_THEME } from "./themes";
 
 export const TOKENS = {
   bg: "var(--bg)",
@@ -61,56 +66,29 @@ export const FONT_DISPLAY = FONT_BODY;
 export const FALLBACK_STYLE = { color: "#1A1A1A", fontFamily: FONT_BODY, background: "#FFFFFF" };
 
 export function GlobalStyle() {
+  const chosen = useAppearance();
+  // Le schede di stampa (?print=…) restano sempre su bianco.
+  const printing = typeof window !== "undefined" && new URLSearchParams(window.location.search).has("print");
+  const appearance = printing ? { theme: DEFAULT_THEME, mode: "light" } : chosen;
+  useEffect(() => {
+    document.documentElement.dataset.theme = appearance.theme;
+    document.documentElement.dataset.mode = appearance.mode;
+  }, [appearance.theme, appearance.mode]);
   return (
     <style>{`
-      :root {
-        --bg: #FFFFFF;
-        --bg-alt: #F5F5F4;
-        --card: #FFFFFF;
-        --ink: #1A1A1A;
-        --ink-soft: #5F5F5F;
-        --line: rgba(0,0,0,0.12);
-        --primary: #1A1A1A;
-        --primary-ink: #FFFFFF;
-        --accent: #A14A22;
-        --danger: #b03a2e;
-        --danger-soft: #FBEAE7;
-        --warn: #9a5c00;
-        --warn-soft: #FBF1E0;
-        --ok: #2e7d4f;
-        --radius: 12px;
-      }
-      @media (prefers-color-scheme: dark) {
-        :root {
-          --bg: #141414;
-          --bg-alt: #1E1E1E;
-          --card: #1C1C1C;
-          --ink: #F2F2F2;
-          --ink-soft: #B4B4B4;
-          --line: rgba(255,255,255,0.14);
-          --primary: #F2F2F2;
-          --primary-ink: #141414;
-          --accent: #E08A5C;
-          --danger: #E5726B;
-          --danger-soft: #3A211F;
-          --warn: #E0A040;
-          --warn-soft: #3A2D18;
-          --ok: #5DB585;
-        }
-      }
+      ${appearanceCss(appearance)}
       * { box-sizing: border-box; }
-      html { color-scheme: light dark; }
       body { margin: 0; background: var(--bg); }
       .hc-root {
         background: var(--bg);
         color: var(--ink);
-        font-family: ${FONT_BODY};
+        font-family: var(--font-body);
         min-height: 100vh;
       }
-      .hc-display { font-family: ${FONT_DISPLAY}; font-weight: 700; letter-spacing: -0.3px; }
+      .hc-display { font-family: var(--font-display); font-style: var(--display-style); font-weight: 700; letter-spacing: -0.3px; }
       .hc-card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); }
       .hc-hairline { border: none; border-top: 1px solid var(--line); }
-      .hc-btn { transition: transform .12s ease, filter .12s ease, background .15s ease; touch-action: manipulation; font-family: ${FONT_BODY}; }
+      .hc-btn { transition: transform .12s ease, filter .12s ease, background .15s ease; touch-action: manipulation; font-family: var(--font-body); }
       .hc-btn:hover:not(:disabled) { filter: brightness(1.06); }
       .hc-btn:active:not(:disabled) { transform: scale(0.97); }
       .hc-btn:disabled { opacity: 0.5; cursor: not-allowed; }
@@ -128,7 +106,7 @@ export function GlobalStyle() {
         .hc-btn { transition: none; }
       }
       input, textarea, select {
-        font-family: ${FONT_BODY};
+        font-family: var(--font-body);
         color: var(--ink);
         background: var(--bg);
       }

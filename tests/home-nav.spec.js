@@ -36,7 +36,7 @@ test.describe("Home e navigazione", () => {
     await expect(nav.getByRole("button", { name: "Lotti, scadenze, tracciabilità" })).toHaveAttribute("aria-current", "page");
   });
 
-  test("Personalizza menù: nascondi, riordina, persiste, ripristina", async ({ page }) => {
+  test("Impostazioni → menu laterale: nascondi, riordina, persiste, ripristina", async ({ page }) => {
     test.setTimeout(45_000);
     try {
       await page.goto("/");
@@ -45,15 +45,22 @@ test.describe("Home e navigazione", () => {
       const daily = nav.getByRole("group", { name: "Controlli quotidiani" });
       await expect(daily.getByRole("button", { name: "Olio di frittura" })).toBeVisible({ timeout: 10_000 });
 
-      await nav.getByRole("button", { name: /personalizza menù/i }).click();
-      await nav.getByRole("button", { name: "Nascondi Olio di frittura" }).click();
-      await expect(nav.getByRole("button", { name: "Mostra Olio di frittura" })).toBeVisible();
-      await nav.getByRole("button", { name: "Sposta su Abbattimento" }).click();
-      await nav.getByRole("button", { name: "Fine" }).click();
+      // La personalizzazione sta in Impostazioni, non più nella barra.
+      await expect(nav.getByRole("button", { name: /personalizza menù/i })).toHaveCount(0);
+      await nav.getByRole("button", { name: "Impostazioni", exact: true }).click();
+      const editor = page.getByTestId("nav-editor");
+      await editor.getByRole("button", { name: "Nascondi Olio di frittura" }).click();
+      await expect(editor.getByRole("button", { name: "Mostra Olio di frittura" })).toBeVisible();
+      await editor.getByRole("button", { name: "Sposta su Abbattimento" }).click();
 
+      // La barra laterale si aggiorna subito.
       await expect(daily.getByRole("button", { name: "Olio di frittura" })).toHaveCount(0);
       const order = async () => (await daily.getByRole("button").allInnerTexts()).map((t) => t.trim());
       await expect.poll(async () => { const o = await order(); return o.indexOf("Abbattimento") < o.indexOf("Cotture"); }).toBe(true);
+
+      // Impostazioni non si può nascondere (non ci sarebbe modo di tornarci).
+      await expect(editor.getByRole("button", { name: "Nascondi Impostazioni" })).toHaveCount(0);
+      await expect(editor.getByLabel("Impostazioni sempre visibile")).toBeVisible();
 
       // Salvato sull'utente: resta dopo un ricaricamento.
       await page.reload();
@@ -62,9 +69,7 @@ test.describe("Home e navigazione", () => {
       expect((await order()).indexOf("Abbattimento")).toBeLessThan((await order()).indexOf("Cotture"));
 
       // Ripristina: tutto come prima.
-      await nav.getByRole("button", { name: /personalizza menù/i }).click();
-      await nav.getByRole("button", { name: "Ripristina" }).click();
-      await nav.getByRole("button", { name: "Fine" }).click();
+      await page.getByTestId("nav-editor").getByRole("button", { name: /ripristina/i }).click();
       await expect(daily.getByRole("button", { name: "Olio di frittura" })).toBeVisible({ timeout: 10_000 });
       await expect.poll(async () => { const o = await order(); return o.indexOf("Cotture") < o.indexOf("Abbattimento"); }).toBe(true);
     } finally {
@@ -72,14 +77,14 @@ test.describe("Home e navigazione", () => {
     }
   });
 
-  test("su telefono: Home con tutte le sezioni e personalizzazione", async ({ page }) => {
+  test("su telefono: Home con tutte le sezioni e Impostazioni", async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 851 });
     await page.goto("/");
     await staffLogin(page, TEST_ADMIN);
     await expect(page.getByRole("region", { name: "Situazione per area" })).toBeVisible({ timeout: 10_000 });
     const nav = page.getByRole("navigation", { name: "Sezioni" });
     await expect(nav).toHaveCount(1);
-    await expect(nav.getByRole("button", { name: /personalizza menù/i })).toBeVisible();
+    await expect(nav.getByRole("button", { name: "Impostazioni", exact: true })).toBeVisible();
     const overflow = await page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
   });

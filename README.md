@@ -136,12 +136,22 @@ fonte (manuale o predefinito), registri aggiuntivi, documenti e scadenze.
   visibile in ogni sezione, con la voce attiva evidenziata
   (`aria-current`). Su telefono la navigazione completa è in fondo alla
   Home e ogni sezione ha la freccia indietro.
-- **Personalizza menù**: ognuno può nascondere o mostrare le voci e
-  cambiarne l'ordine dentro ogni gruppo (pulsanti su/giù da 40px, niente
-  trascinamento: funziona anche al tocco). Le preferenze sono salvate
-  sull'utente (`staff/{uid}.navPrefs`), restano dopo un ricaricamento e
-  non cambiano la barra degli altri. "Ripristina" torna all'ordine
-  predefinito. Una voce nascosta resta raggiungibile da Home e via URL.
+- **Impostazioni** (voce in fondo al menu, per ogni utente):
+  - **Aspetto**: gli stessi sette temi del menù digitale (Essenziale,
+    Bianco Terracotta, Bianco Oliva, Bianco Vino, Calabria Rustica,
+    Uliveto, Notte di Cirò) con anteprima dei colori, e **Automatico /
+    Chiaro / Scuro** (ogni tema ha la sua versione scura; Notte di Cirò è
+    sempre scuro). Si applica subito, senza "Salva"; è salvato
+    sull'utente (`staff/{uid}.appearance`) e ricordato dal dispositivo,
+    così si vede già nella schermata di accesso e offline. Report PDF ed
+    etichette restano sempre su bianco.
+  - **Menu laterale**: nascondere o mostrare le voci e cambiarne l'ordine
+    dentro ogni gruppo (pulsanti su/giù da 40px, niente trascinamento:
+    funziona anche al tocco). Salvato sull'utente
+    (`staff/{uid}.navPrefs`), la barra si aggiorna subito e non cambia
+    quella degli altri. "Ripristina ordine predefinito" torna all'inizio.
+    Una voce nascosta resta raggiungibile da Home e via URL; Impostazioni
+    non si può nascondere.
 
 ### Cruscotto "Oggi" (in Home)
 
@@ -519,8 +529,10 @@ registro olio). Un modulo mai configurato è attivo.
 
 ## Interfaccia e tema
 
-Lo stesso tema **Essenziale** del menù digitale, perché chi passa dalla
-cassa al tablet HACCP si ritrovi a casa:
+Gli stessi temi del menù digitale, perché chi passa dalla cassa al tablet
+HACCP si ritrovi a casa. Il predefinito è **Essenziale**; ognuno può
+sceglierne un altro in Impostazioni (`src/themes.js`: colori chiari e
+scuri di ogni tema, `src/appearance.js`: scelta corrente). Essenziale:
 
 - **sfondo bianco**, testo quasi nero, un solo colore d'accento
   terracotta, font **Roboto**;
@@ -530,8 +542,11 @@ cassa al tablet HACCP si ritrovi a casa:
 - **colori di stato fissi**, identici a quelli della cassa (`STATUS`: ok,
   attesa, pericolo, info, neutro) e **sempre accompagnati da un testo**;
 - bersagli touch **≥ 48px**, campi alti 44px, filtri a "pillole";
-- **modalità scura** automatica (preferenza di sistema), in grigi neutri
+- **modalità scura** automatica (preferenza di sistema) o scelta a mano,
   per le cucine poco illuminate a fine servizio;
+- ogni tema verificato **WCAG 2.1 AA** in chiaro e in scuro dai test
+  (testo ≥ 4,5:1 su sfondo, schede e righe evidenziate, accento ≥ 3:1,
+  testo dei pulsanti ≥ 4,5:1);
 - `prefers-reduced-motion` rispettato, focus da tastiera visibile.
 
 Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
@@ -601,7 +616,10 @@ src/
   plan.js                 # piano HACCP: validazione, anteprima, importazione, lettura
   schedule.js             # calendario dei controlli e stato Da fare/Fatto (funzioni pure)
   PlanView.jsx            # piano HACCP in lettura (CCP, controlli, limiti, documenti)
-  shared.jsx              # tema (token, STATUS), componenti UI, formattazione
+  shared.jsx              # stili globali (variabili del tema), STATUS, componenti UI, formattazione
+  themes.js               # i temi del menù in chiaro e scuro, CSS delle variabili, contrasto
+  appearance.js           # tema scelto su questo dispositivo (localStorage)
+  Settings.jsx            # Impostazioni: aspetto e menu laterale
   staff-shared.jsx        # sessione, login, ruoli
   TemperatureCheck.jsx    # registro temperature
   CleaningPlan.jsx        # piano di pulizia
@@ -687,7 +705,8 @@ di contratto:
 | `magazzino` | articolo (validazione, prezzo, allergeni, modifica); accettazione merce → lotto collegato all'articolo con prezzo; food cost del ragù (1,28 € a porzione); produzione da 20 porzioni con dosi raddoppiate, lotto FEFO dell'articolo preselezionato anche se i lotti arrivano dopo, food cost 25,60 € registrato |
 | `magazzino-rigoroso` (progetto `piano`, da solo) | con "Ingredienti solo da magazzino" acceso: niente ingrediente "scritto a mano", merce fuori anagrafica rifiutata, nessuna voce scritta |
 | `bot-contract` | manifest e plugin del bot rispettano l'interfaccia comune; il validatore rifiuta prefisso errato, scrittura diretta senza bozza, strumenti obbligatori mancanti, verbi non comuni, duplicati, versione, regole, ruoli non dichiarati e gestori orfani; plugin e `src/core/` senza Firebase e `bot/files.json` completo; temperatura fuori range senza azione → NEEDS_ACTION; apparecchio ambiguo → AMBIGUOUS; produzione dal bot con FEFO, dosi, allergeni, food cost e stessa forma dei documenti dell'app |
-| `home-nav` | Home con la situazione per area (lettura appena fatta, lotti in scadenza, registri); barra laterale fissa con voce attiva; "Apri" di un'area; personalizzazione del menù (nascondi, sposta, persistenza dopo ricaricamento, ripristina); Home su telefono |
+| `home-nav` | Home con la situazione per area (lettura appena fatta, lotti in scadenza, registri); barra laterale fissa con voce attiva; "Apri" di un'area; Impostazioni → menu laterale (nascondi, sposta, barra aggiornata subito, Impostazioni non nascondibile, persistenza dopo ricaricamento, ripristina); Home su telefono |
+| `settings` | stessi temi del menù e contrasti AA in chiaro e scuro; valori salvati non validi → predefinito; tema e scuro applicati subito, salvati sull'account, restano dopo il ricaricamento; Automatico segue il dispositivo; su un browser nuovo il tema arriva dall'account; Notte di Cirò sempre scuro; report su bianco |
 | `dashboard` | controlli di base, indicatori, gruppi per momento, nessun linguaggio punitivo, scadenze, azioni rapide, navigazione; telefono senza scorrimento laterale e righe ≥ 48px |
 | `piano-haccp` (progetto Playwright separato, gira da solo dopo gli altri) | file non valido → errori e nulla importato; importazione → anagrafiche create → intestazione e calendario in dashboard → controllo del manuale con istruzioni e CCP → regola di non conformità del registro personalizzato → "Fatto" → limiti del manuale applicati → Piano HACCP consultabile → rimozione |
 | `auth-login` | login, errori, account senza ruolo |
@@ -750,7 +769,7 @@ rispettando l'[interfaccia comune](https://github.com/Octavian-Alexandru-Dev/Aut
 |---|---|---|
 | Pubblico | clienti (menù) + staff | solo staff |
 | Stack | React + Vite + Firebase | React + Vite + Firebase |
-| Tema | temi selezionabili, "Essenziale" in uso | "Essenziale" |
+| Tema | temi selezionabili, "Essenziale" in uso | stessi temi, scelti da ognuno in Impostazioni (predefinito "Essenziale") |
 | Progetto Firebase | dedicato | **dedicato** |
 | Deploy | GitHub Actions su push a `main` | manuale (vedi sotto) |
 

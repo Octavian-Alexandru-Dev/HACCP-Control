@@ -43,6 +43,8 @@ export function useStaffSession() {
     signatureUrl: staffDoc.signatureUrl || null,
     // Preferenze personali della barra laterale (Navigation.jsx).
     navPrefs: staffDoc.navPrefs || null,
+    // Tema e chiaro/scuro personali (themes.js, Settings.jsx).
+    appearance: staffDoc.appearance || null,
   };
 }
 

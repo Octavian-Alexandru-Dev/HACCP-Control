@@ -16,6 +16,9 @@ test.describe("Logo del locale", () => {
     await page.goto("/");
     await expect(page.getByTestId("company-logo").first()).toHaveAttribute("src", "/logo.jpg");
     await staffLogin(page, TEST_ADMIN);
+    // Il logo c'è già nella schermata di accesso: aspetta l'app vera,
+    // altrimenti il cambio pagina arriva prima che il login sia salvato.
+    await expect(page.getByRole("navigation", { name: "Sezioni" })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByTestId("company-logo").first()).toBeVisible();
     await page.goto("/?sezione=report");
     const popupPromise = context.waitForEvent("page");

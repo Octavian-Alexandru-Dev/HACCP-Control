@@ -2,13 +2,15 @@
 // visibile su ogni schermata, con "Home" in cima e la voce attiva
 // evidenziata), elenco completo in Home su telefono.
 //
-// Personalizzabile da ogni utente ("Personalizza menù"): ordine delle voci
-// dentro ogni gruppo e voci nascoste, salvati nel suo staff/{uid}.navPrefs.
-// Le preferenze di uno non cambiano la barra degli altri; "Ripristina" torna
-// all'ordine predefinito. Una voce nascosta resta raggiungibile da Home
-// (calendario, avvisi) e via URL: si toglie solo dalla barra.
-import React, { useState } from "react";
-import { ChevronRight, ChevronUp, ChevronDown, Eye, EyeOff, LogOut, SlidersHorizontal, Check, RotateCcw, Home } from "lucide-react";
+// Personalizzabile da ogni utente in Impostazioni (NavPrefsEditor,
+// Settings.jsx): ordine delle voci dentro ogni gruppo e voci nascoste,
+// salvati nel suo staff/{uid}.navPrefs. Le preferenze di uno non cambiano
+// la barra degli altri; "Ripristina" torna all'ordine predefinito. Una voce
+// nascosta resta raggiungibile da Home (calendario, avvisi) e via URL: si
+// toglie solo dalla barra. Le voci `pinned` (Impostazioni) non si possono
+// nascondere, altrimenti non ci sarebbe più modo di farle ricomparire.
+import React from "react";
+import { ChevronRight, ChevronUp, ChevronDown, Eye, EyeOff, LogOut, RotateCcw, Home, Lock } from "lucide-react";
 import { Logo, TYPE, SPACE } from "./shared";
 import CompanyLogo from "./CompanyLogo.jsx";
 import { staffLogout } from "./staff-shared";
@@ -26,7 +28,7 @@ export function applyNavPrefs(groups, prefs, { includeHidden = false } = {}) {
     const items = [...g.items]
       .map((item, i) => ({ item, i }))
       .sort((a, b) => pos(a.item.key) - pos(b.item.key) || a.i - b.i)
-      .map(({ item }) => ({ ...item, hidden: hidden.has(item.key) }))
+      .map(({ item }) => ({ ...item, hidden: !item.pinned && hidden.has(item.key) }))
       .filter((item) => includeHidden || !item.hidden);
     return { ...g, items };
   });
@@ -65,9 +67,15 @@ function EditRow({ opt, first, last, onMove, onToggle }) {
       <span style={{ flex: 1, fontSize: TYPE.small, minWidth: 0 }}>{opt.label}</span>
       <button type="button" className="hc-btn" style={smallBtn} disabled={first} onClick={() => onMove(-1)} aria-label={`Sposta su ${opt.label}`}><ChevronUp size={15} /></button>
       <button type="button" className="hc-btn" style={smallBtn} disabled={last} onClick={() => onMove(1)} aria-label={`Sposta giù ${opt.label}`}><ChevronDown size={15} /></button>
-      <button type="button" className="hc-btn" style={smallBtn} onClick={onToggle} aria-label={`${opt.hidden ? "Mostra" : "Nascondi"} ${opt.label}`} aria-pressed={!opt.hidden}>
-        {opt.hidden ? <EyeOff size={15} /> : <Eye size={15} />}
-      </button>
+      {opt.pinned ? (
+        <span style={{ ...smallBtn, border: "none", background: "none", color: "var(--ink-soft)", cursor: "default" }} title="Sempre visibile">
+          <Lock size={14} aria-label={`${opt.label} sempre visibile`} />
+        </span>
+      ) : (
+        <button type="button" className="hc-btn" style={smallBtn} onClick={onToggle} aria-label={`${opt.hidden ? "Mostra" : "Nascondi"} ${opt.label}`} aria-pressed={!opt.hidden}>
+          {opt.hidden ? <EyeOff size={15} /> : <Eye size={15} />}
+        </button>
+      )}
     </div>
   );
 }
@@ -82,18 +90,39 @@ function GroupLabel({ children }) {
 
 /**
  * groups: gruppi predefiniti (App.jsx). activeKey: voce corrente.
- * session: per leggere/salvare le preferenze dell'utente.
+ * session: per leggere le preferenze dell'utente (ordine, voci nascoste).
  */
-export function NavList({ groups, activeKey, onChoose, session, compact = false, showHome = true, onEditingChange }) {
-  const [editing, setEditingState] = useState(false);
-  const setEditing = (v) => { setEditingState(v); onEditingChange?.(v); };
-  const prefs = session?.navPrefs || null;
-  const shown = applyNavPrefs(groups, prefs, { includeHidden: editing });
+export function NavList({ groups, activeKey, onChoose, session, compact = false, showHome = true }) {
+  const shown = applyNavPrefs(groups, session?.navPrefs || null);
+  return (
+    <nav aria-label="Sezioni">
+      {showHome && (
+        <div style={{ marginBottom: SPACE.md }}>
+          <NavButton opt={HOME_ITEM} active={activeKey === "home"} onChoose={onChoose} compact={compact} />
+        </div>
+      )}
+      {shown.map((g) => g.items.length > 0 && (
+        <div key={g.id} style={{ marginBottom: SPACE.lg }} role="group" aria-label={g.label}>
+          <GroupLabel>{g.label}</GroupLabel>
+          {g.items.map((opt) => (
+            <NavButton key={opt.key} opt={opt} active={activeKey === opt.key} onChoose={onChoose} compact={compact} />
+          ))}
+        </div>
+      ))}
+    </nav>
+  );
+}
 
+// Impostazioni → "Menu laterale": sposta su/giù dentro il gruppo, nascondi
+// o mostra, ripristina. Ogni tocco si salva subito sull'utente; la barra
+// laterale (stessa sessione) si aggiorna da sola.
+export function NavPrefsEditor({ groups, session }) {
+  const prefs = session?.navPrefs || null;
+  const all = applyNavPrefs(groups, prefs, { includeHidden: true });
   const save = (next) => updateNavPrefs(session.user.uid, next).catch((err) => console.error("[menu] Salvataggio preferenze non riuscito:", err));
 
   const move = (groupId, key, delta) => {
-    const keys = applyNavPrefs(groups, prefs, { includeHidden: true }).find((g) => g.id === groupId).items.map((i) => i.key);
+    const keys = all.find((g) => g.id === groupId).items.map((i) => i.key);
     const i = keys.indexOf(key);
     const j = i + delta;
     if (j < 0 || j >= keys.length) return;
@@ -107,60 +136,37 @@ export function NavList({ groups, activeKey, onChoose, session, compact = false,
   };
 
   return (
-    <nav aria-label="Sezioni">
-      {showHome && !editing && (
-        <div style={{ marginBottom: SPACE.md }}>
-          <NavButton opt={HOME_ITEM} active={activeKey === "home"} onChoose={onChoose} compact={compact} />
-        </div>
-      )}
-      {shown.map((g) => g.items.length > 0 && (
-        <div key={g.id} style={{ marginBottom: SPACE.lg }} role="group" aria-label={g.label}>
+    <div data-testid="nav-editor">
+      {all.map((g) => g.items.length > 0 && (
+        <div key={g.id} style={{ marginBottom: SPACE.lg }} role="group" aria-label={`Modifica ${g.label}`}>
           <GroupLabel>{g.label}</GroupLabel>
-          {g.items.map((opt, i) => (editing ? (
+          {g.items.map((opt, i) => (
             <EditRow key={opt.key} opt={opt} first={i === 0} last={i === g.items.length - 1}
               onMove={(d) => move(g.id, opt.key, d)} onToggle={() => toggle(opt.key)} />
-          ) : (
-            <NavButton key={opt.key} opt={opt} active={activeKey === opt.key} onChoose={onChoose} compact={compact} />
-          )))}
+          ))}
         </div>
       ))}
-      {session && (
-        <div style={{ display: "flex", gap: 6, flexWrap: "wrap", padding: "0 4px" }}>
-          {editing ? (
-            <>
-              <button type="button" className="hc-btn" onClick={() => setEditing(false)} style={{ ...smallBtn, width: "auto", padding: "0 12px", gap: 6, fontWeight: 600, fontSize: TYPE.small, background: "var(--primary)", color: "var(--primary-ink)", border: "none" }}>
-                <Check size={15} /> Fine
-              </button>
-              <button type="button" className="hc-btn" onClick={() => save(null)} style={{ ...smallBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: TYPE.small }}>
-                <RotateCcw size={14} /> Ripristina
-              </button>
-            </>
-          ) : (
-            <button type="button" className="hc-btn" onClick={() => setEditing(true)} style={{ ...smallBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: TYPE.small, color: "var(--ink-soft)" }}>
-              <SlidersHorizontal size={14} /> Personalizza menù
-            </button>
-          )}
-        </div>
-      )}
-    </nav>
+      <button type="button" className="hc-btn" onClick={() => save(null)} disabled={!prefs}
+        style={{ ...smallBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: TYPE.small }}>
+        <RotateCcw size={14} /> Ripristina ordine predefinito
+      </button>
+    </div>
   );
 }
 
 // Struttura fissa su schermi larghi: barra laterale + contenuto. Su
 // telefono il contenuto occupa tutto lo schermo (navigazione in Home).
 export function AppLayout({ wide, groups, activeKey, onChoose, session, children }) {
-  // In modifica la barra si allarga: nome della voce e tre comandi da 40px.
-  const [editing, setEditing] = useState(false);
   if (!wide) return children;
   return (
-    <div className="hc-root" style={{ display: "grid", gridTemplateColumns: `${editing ? 360 : 264}px minmax(0, 1fr)`, minHeight: "100vh", background: "var(--bg)" }}>
+    <div className="hc-root" style={{ display: "grid", gridTemplateColumns: "264px minmax(0, 1fr)", minHeight: "100vh", background: "var(--bg)" }}>
       <aside className="hc-no-print" style={{ borderRight: "1px solid var(--line)", background: "var(--card)", padding: `${SPACE.xl}px ${SPACE.md}px`, position: "sticky", top: 0, height: "100vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: SPACE.lg }}>
         <div style={{ padding: "0 10px", display: "flex", flexDirection: "column", gap: SPACE.md }}>
           <CompanyLogo height={64} />
           <Logo size={20} />
         </div>
         <div style={{ flex: 1 }}>
-          <NavList groups={groups} activeKey={activeKey} onChoose={onChoose} session={session} compact onEditingChange={setEditing} />
+          <NavList groups={groups} activeKey={activeKey} onChoose={onChoose} session={session} compact />
         </div>
         <button onClick={staffLogout} className="hc-btn" style={{ minHeight: 44, background: "none", border: "none", color: "var(--ink-soft)", cursor: "pointer", fontSize: TYPE.small, display: "flex", alignItems: "center", gap: 6, padding: "0 10px" }}>
           <LogOut size={14} /> Esci

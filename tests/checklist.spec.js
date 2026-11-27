@@ -40,6 +40,9 @@ test.describe("Check-list inizio lavoro", () => {
     await expect(page.getByRole("status").filter({ hasText: /check-list registrata/i })).toBeVisible();
     await expect(page.getByTestId("register-entry").first()).toContainText("Tutto regolare");
     await expect(page.getByTestId("register-entry").first()).toContainText("Conforme");
+    // Scrittura non attesa dall'app (offline): aspettala dal server prima di
+    // chiudere il browser, il test successivo ne conta due.
+    await expect.poll(() => countRegisterEntriesByType("inizio-lavoro"), { timeout: 10_000 }).toBeGreaterThanOrEqual(1);
   });
 
   test("anomalia: senza azione correttiva non si va avanti; la voce è non conforme con l'azione scelta", async ({ page }) => {
