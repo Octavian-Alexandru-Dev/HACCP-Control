@@ -22,6 +22,11 @@
 - [x] Report PDF esteso a tutti i registri
 - [x] Moduli attivabili (piani Base / Pro), backup JSON, guida HACCP
 - [x] Tema allineato al menù digitale ("Essenziale", WCAG AA)
+- [x] Piano HACCP dal manuale: schema JSON per l'agente, importazione
+      validata e idempotente, limiti critici, CCP, registri personalizzati,
+      calendario dei controlli (`docs/piano-haccp.md`)
+- [x] Dashboard "Oggi": calendario per momento, indicatori, scadenze,
+      attività recente, layout responsive con barra laterale
 - [ ] Collegamento con il menù digitale (link reciproco tra le due app,
       percorso speculare)
 - [ ] Deploy su un vero progetto Firebase (richiede setup manuale, vedi
@@ -41,7 +46,17 @@ scriverà nella stessa collection con la stessa struttura, senza migrazione
 dei dati storici né modifiche ai report esistenti (vedi
 `src/temperatureLogs.js`).
 
-## Fase 3 — Automazioni (pianificata)
+## Fase 3 — Magazzino, assistente, food cost (in discussione)
+
+Documento di lavoro con requisiti, modello dati, opzioni architetturali e
+domande aperte: [`docs/brainstorming-magazzino-assistente.md`](docs/brainstorming-magazzino-assistente.md).
+In sintesi: magazzino con carichi = accettazione HACCP, movimenti
+immutabili e inventario; assistente che compila la scheda di produzione da
+una frase ("ho preparato una cacio e pepe…") con conferma obbligatoria;
+food cost standard ed effettivo dalle dosi delle ricette, sincronizzato
+con il costo interno dei piatti nel menù.
+
+## Fase 4 — Automazioni (pianificata)
 
 - **Assistente HACCP conversazionale**: oggi la Guida è una base di
   conoscenza statica e offline (`src/Guide.jsx`). Un assistente basato su

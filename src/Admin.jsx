@@ -1,8 +1,8 @@
 // Anagrafica: zone, apparecchiature e mansioni di pulizia. Solo l'admin ci
 // arriva (vedi StaffHome.jsx), ma le regole Firestore non impongono questo
 // confine (§ firestore.rules) — è la UI a farlo, come nel resto del progetto.
-import React, { useState, useEffect } from "react";
-import { Plus, Trash2, Snowflake, Pencil, X, Check, SprayCan, Truck, Download } from "lucide-react";
+import React, { useState, useEffect, useRef } from "react";
+import { Plus, Trash2, Snowflake, Pencil, X, Check, SprayCan, Truck, Download, Upload, BookText, FileJson, AlertTriangle } from "lucide-react";
 import {
   TopBar, Field, TextInput, Select, PrimaryButton, SecondaryButton, IconButton, EmptyState, TYPE, SPACE,
 } from "./shared";
@@ -17,6 +17,9 @@ import { subscribeSuppliers, createSupplier, updateSupplier, deleteSupplier } fr
 import { subscribeModules, setModuleEnabled, isModuleEnabled } from "./settings";
 import { REGISTERS, PLANS } from "./registers";
 import { buildBackup, downloadJson } from "./backup";
+import { parsePlanText, previewPlanImport, importPlan, removePlan } from "./plan";
+import examplePlan from "../docs/esempio-piano-haccp.json";
+import { useStaffSession } from "./staff-shared";
 
 function ZoneRow({ zone, equipmentCount, onRename, onDelete }) {
   const [editing, setEditing] = useState(false);
@@ -415,7 +418,8 @@ function ModulesPanel({ modules: remote }) {
   // Stato locale ottimistico: la spunta cambia subito al tocco, senza
   // aspettare il giro dal server (né restare bloccata se si è offline).
   const [local, setLocal] = useState({});
-  const modules = { ...remote, ...local };
+  const loaded = remote !== null;
+  const modules = { ...(remote || {}), ...local };
   const toggle = (id, enabled) => {
     setLocal((m) => ({ ...m, [id]: enabled }));
     setModuleEnabled(id, enabled).catch((err) => console.error("[admin] Salvataggio moduli non riuscito:", err));
@@ -431,7 +435,7 @@ function ModulesPanel({ modules: remote }) {
           <div style={{ fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)", marginBottom: 4 }}>Piano {plan.label}</div>
           {REGISTERS.filter((r) => r.plan === plan.id).map((r) => (
             <label key={r.id} className="hc-row" style={{ display: "flex", alignItems: "center", gap: SPACE.sm, minHeight: 44, padding: "0 8px", borderRadius: 6, cursor: "pointer", fontSize: TYPE.body }}>
-              <input type="checkbox" checked={isModuleEnabled(modules, r.id)} onChange={(e) => toggle(r.id, e.target.checked)} style={{ width: 20, height: 20 }} />
+              <input type="checkbox" disabled={!loaded} checked={isModuleEnabled(modules, r.id)} onChange={(e) => toggle(r.id, e.target.checked)} style={{ width: 20, height: 20 }} />
               <span style={{ flex: 1 }}>{r.label}</span>
               <span style={{ fontSize: TYPE.tiny, color: "var(--ink-soft)" }}>{isModuleEnabled(modules, r.id) ? "Attivo" : "Nascosto"}</span>
             </label>
@@ -470,12 +474,142 @@ function BackupPanel() {
   );
 }
 
-export default function Admin({ onBack }) {
+// Piano HACCP: il JSON prodotto dall'agente a partire dal manuale (schema
+// in docs/piano-haccp.schema.json). Flusso in tre passi, niente scritture
+// prima della conferma: scegli il file → controllo con errori leggibili o
+// riepilogo di cosa verrà creato/aggiornato → "Importa piano".
+function PlanPanel({ planDoc, focus }) {
+  const session = useStaffSession();
+  const ref = useRef(null);
+  const fileRef = useRef(null);
+  const [pending, setPending] = useState(null); // { plan, fileName, preview }
+  const [errors, setErrors] = useState([]);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+
+  useEffect(() => { if (focus) ref.current?.scrollIntoView({ block: "start" }); }, [focus]);
+
+  const load = async (plan, fileName, parseErrors = []) => {
+    setMessage("");
+    setPending(null);
+    setErrors(parseErrors);
+    if (parseErrors.length > 0) return;
+    setBusy(true);
+    try {
+      setPending({ plan, fileName, preview: await previewPlanImport(plan) });
+    } catch (err) {
+      console.error("[piano] Anteprima non riuscita:", err);
+      setErrors(["Impossibile leggere l'anagrafica attuale. Riprova."]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const onFile = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    const { plan, errors: errs } = parsePlanText(await file.text());
+    load(plan, file.name, errs);
+  };
+
+  const confirmImport = async () => {
+    if (planDoc?.plan && !window.confirm("Sostituire il piano HACCP attuale con questo? Le registrazioni già fatte restano.")) return;
+    setBusy(true);
+    try {
+      await importPlan(pending.plan, { userName: session.name, fileName: pending.fileName });
+      setPending(null);
+      setMessage("Piano importato: la dashboard ora segue il manuale.");
+    } catch (err) {
+      console.error("[piano] Importazione non riuscita:", err);
+      setErrors(["Importazione non riuscita. Riprova."]);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm("Togliere il piano HACCP? Anagrafica e registrazioni restano; la dashboard torna ai controlli di base.")) return;
+    await removePlan();
+    setMessage("Piano rimosso.");
+  };
+
+  const p = pending?.preview;
+  const line = (label, c) => c && c.total > 0 && <li key={label}>{label}: {c.total} ({c.created} nuovi, {c.updated} già presenti aggiornati)</li>;
+
+  return (
+    <div ref={ref} className="hc-card" style={{ padding: SPACE.lg, borderLeft: "4px solid var(--accent)" }} aria-label="Piano HACCP" role="region">
+      <div className="hc-display" style={{ fontSize: TYPE.lead + 1, marginBottom: SPACE.xs, display: "flex", alignItems: "center", gap: SPACE.sm }}>
+        <BookText size={18} color="var(--accent)" /> Piano HACCP
+      </div>
+      <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)", marginBottom: SPACE.md, lineHeight: 1.5 }}>
+        Importa il file JSON generato dal manuale di autocontrollo del locale: crea zone, apparecchi, pulizie e fornitori,
+        imposta i limiti critici e il calendario dei controlli della dashboard. Formato e istruzioni per l'agente:
+        <code> docs/piano-haccp.md</code>.
+      </div>
+      {planDoc?.plan ? (
+        <div style={{ fontSize: TYPE.body, marginBottom: SPACE.md }} data-testid="current-plan">
+          In uso: <strong>{planDoc.plan.establishment.name}</strong>
+          {planDoc.plan.establishment.manualVersion ? ` · ${planDoc.plan.establishment.manualVersion}` : ""} ·{" "}
+          {planDoc.plan.controls.length} controlli
+        </div>
+      ) : (
+        <div style={{ fontSize: TYPE.body, marginBottom: SPACE.md }} data-testid="current-plan">Nessun piano in uso: la dashboard mostra i controlli di base.</div>
+      )}
+
+      <input ref={fileRef} type="file" accept="application/json,.json" onChange={onFile} style={{ display: "none" }} aria-label="File del piano HACCP" />
+      <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
+        <PrimaryButton onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={15} /> Scegli file del piano</PrimaryButton>
+        <SecondaryButton onClick={() => load(examplePlan, "esempio-piano-haccp.json", [])} disabled={busy}><FileJson size={15} /> Usa il piano di esempio</SecondaryButton>
+        {planDoc?.plan && <SecondaryButton onClick={remove} disabled={busy}><Trash2 size={15} /> Rimuovi piano</SecondaryButton>}
+      </div>
+
+      {errors.length > 0 && (
+        <div role="alert" style={{ marginTop: SPACE.md, background: "var(--danger-soft)", borderRadius: 10, padding: SPACE.md, fontSize: TYPE.small }}>
+          <div style={{ display: "flex", gap: 6, alignItems: "center", fontWeight: 700, color: "var(--danger)", marginBottom: 6 }}>
+            <AlertTriangle size={15} /> Il file non è un piano valido ({errors.length} {errors.length === 1 ? "problema" : "problemi"}). Nulla è stato importato.
+          </div>
+          <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+            {errors.slice(0, 30).map((e) => <li key={e}>{e}</li>)}
+          </ul>
+          {errors.length > 30 && <div>… e altri {errors.length - 30}.</div>}
+        </div>
+      )}
+
+      {p && (
+        <div style={{ marginTop: SPACE.md, background: "var(--bg-alt)", borderRadius: 10, padding: SPACE.md, fontSize: TYPE.small }} data-testid="plan-preview">
+          <div style={{ fontWeight: 700, fontSize: TYPE.body, marginBottom: 6 }}>
+            {pending.plan.establishment.name}{pending.plan.establishment.manualVersion ? ` · ${pending.plan.establishment.manualVersion}` : ""} — pronto da importare
+          </div>
+          <ul style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+            {line("Zone", p.zones)}
+            {line("Apparecchiature", p.equipment)}
+            {line("Mansioni di pulizia", p.cleaningTasks)}
+            {line("Fornitori", p.suppliers)}
+            <li>Controlli in calendario: {p.controls}</li>
+            {p.ccp > 0 && <li>Punti critici (CCP): {p.ccp}</li>}
+            {p.customRegisters > 0 && <li>Registri aggiuntivi del manuale: {p.customRegisters}</li>}
+            {p.documents > 0 && <li>Documenti con scadenza: {p.documents}</li>}
+            <li>Registri attivi: {p.enabledRegisters.join(", ") || "—"}</li>
+            {p.hiddenRegisters.length > 0 && <li>Registri nascosti (non previsti dal manuale): {p.hiddenRegisters.join(", ")}</li>}
+          </ul>
+          <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.md }}>
+            <PrimaryButton onClick={confirmImport} disabled={busy}><Check size={15} /> {busy ? "Importazione…" : "Importa piano"}</PrimaryButton>
+            <SecondaryButton onClick={() => setPending(null)} disabled={busy}>Annulla</SecondaryButton>
+          </div>
+        </div>
+      )}
+      {message && <div role="status" style={{ marginTop: SPACE.md, color: "var(--ok)", fontWeight: 600, fontSize: TYPE.small }}>{message}</div>}
+    </div>
+  );
+}
+
+export default function Admin({ onBack, planDoc, focusPlan = false }) {
   const [zones, setZones] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
   const [cleaningTasks, setCleaningTasks] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
-  const [modules, setModules] = useState({});
+  const [modules, setModules] = useState(null); // null = non ancora letto
 
   useEffect(() => subscribeZones(setZones, (err) => console.error("[admin] Errore lettura zone:", err)), []);
   useEffect(() => subscribeEquipment(setEquipmentList, (err) => console.error("[admin] Errore lettura apparecchiature:", err)), []);
@@ -487,6 +621,7 @@ export default function Admin({ onBack }) {
     <div className="hc-root">
       <TopBar title="Anagrafica" onBack={onBack} />
       <div style={{ maxWidth: 720, margin: "0 auto", padding: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.lg }}>
+        <PlanPanel planDoc={planDoc} focus={focusPlan} />
         <ZonesPanel zones={zones} equipmentList={equipmentList} />
         <EquipmentPanel zones={zones} equipmentList={equipmentList} />
         <CleaningTasksPanel zones={zones} tasks={cleaningTasks} />

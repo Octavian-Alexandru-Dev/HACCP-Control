@@ -21,6 +21,25 @@
 // riferimento modificabili qui, non verità normative assolute: il manuale
 // HACCP del locale resta la fonte da rispettare.
 
+// Limiti predefiniti, sostituibili da quelli del manuale del locale
+// (piano HACCP importato, `limits` — vedi plan.js e
+// docs/piano-haccp.schema.json). Ogni regola `check(values, limits)` li
+// riceve già fusi con quelli del piano.
+export const DEFAULT_LIMITS = {
+  cookingCoreMin: 75,
+  chillPositiveEndMax: 3,
+  chillPositiveMinutesMax: 90,
+  chillNegativeEndMax: -18,
+  chillNegativeMinutesMax: 240,
+  thawFridgeMax: 4,
+  fryingPolarMax: 25,
+  expiryWarningDays: 3,
+};
+
+export function mergeLimits(planLimits) {
+  return { ...DEFAULT_LIMITS, ...(planLimits || {}) };
+}
+
 const num = (v) => {
   const n = parseFloat(String(v ?? "").replace(",", "."));
   return Number.isFinite(n) ? n : null;
@@ -51,9 +70,9 @@ export const REGISTERS = [
       { key: "coreTemp", label: "Temperatura al cuore (°C)", type: "number", required: true, placeholder: "75" },
       { key: "minutes", label: "Durata cottura (min)", type: "number", placeholder: "45" },
     ],
-    check: (v) => {
+    check: (v, L = DEFAULT_LIMITS) => {
       const t = num(v.coreTemp);
-      return t !== null && t < 75 ? ["Temperatura al cuore sotto i 75 °C"] : [];
+      return t !== null && t < L.cookingCoreMin ? [`Temperatura al cuore sotto i ${L.cookingCoreMin} °C`] : [];
     },
     summary: (v) => `${v.product} · ${v.coreTemp} °C al cuore`,
   },
@@ -75,16 +94,16 @@ export const REGISTERS = [
       { key: "endTemp", label: "Temperatura finale (°C)", type: "number", required: true, placeholder: "3" },
       { key: "minutes", label: "Durata (min)", type: "number", required: true, placeholder: "90" },
     ],
-    check: (v) => {
+    check: (v, L = DEFAULT_LIMITS) => {
       const end = num(v.endTemp);
       const min = num(v.minutes);
       const reasons = [];
       if (v.mode === "negativo") {
-        if (end !== null && end > -18) reasons.push("Temperatura finale sopra i -18 °C");
-        if (min !== null && min > 240) reasons.push("Ciclo negativo oltre 240 minuti");
+        if (end !== null && end > L.chillNegativeEndMax) reasons.push(`Temperatura finale sopra i ${L.chillNegativeEndMax} °C`);
+        if (min !== null && min > L.chillNegativeMinutesMax) reasons.push(`Ciclo negativo oltre ${L.chillNegativeMinutesMax} minuti`);
       } else {
-        if (end !== null && end > 3) reasons.push("Temperatura finale sopra i +3 °C");
-        if (min !== null && min > 90) reasons.push("Ciclo positivo oltre 90 minuti");
+        if (end !== null && end > L.chillPositiveEndMax) reasons.push(`Temperatura finale sopra i +${L.chillPositiveEndMax} °C`);
+        if (min !== null && min > L.chillPositiveMinutesMax) reasons.push(`Ciclo positivo oltre ${L.chillPositiveMinutesMax} minuti`);
       }
       return reasons;
     },
@@ -110,11 +129,11 @@ export const REGISTERS = [
       { key: "useBy", label: "Da consumare entro", type: "date" },
       { key: "temp", label: "Temperatura a fine decongelamento (°C)", type: "number", placeholder: "4" },
     ],
-    check: (v) => {
+    check: (v, L = DEFAULT_LIMITS) => {
       const reasons = [];
       if (v.method === "ambiente") reasons.push("Decongelamento a temperatura ambiente");
       const t = num(v.temp);
-      if (v.method === "frigo" && t !== null && t > 4) reasons.push("Temperatura sopra i +4 °C");
+      if (v.method === "frigo" && t !== null && t > L.thawFridgeMax) reasons.push(`Temperatura sopra i +${L.thawFridgeMax} °C`);
       return reasons;
     },
     summary: (v) => `${v.product} · ${v.method}`,
@@ -136,9 +155,9 @@ export const REGISTERS = [
         { id: "sostituzione", label: "Sostituzione completa" },
       ] },
     ],
-    check: (v) => {
+    check: (v, L = DEFAULT_LIMITS) => {
       const p = num(v.polar);
-      return p !== null && p > 25 && v.action !== "sostituzione" ? ["Composti polari oltre il 25% senza sostituzione"] : [];
+      return p !== null && p > L.fryingPolarMax && v.action !== "sostituzione" ? [`Composti polari oltre il ${L.fryingPolarMax}% senza sostituzione`] : [];
     },
     summary: (v) => `${v.fryer} · ${v.polar ? `${v.polar}% polari · ` : ""}${v.action}`,
   },
@@ -278,8 +297,53 @@ export const REGISTERS = [
   },
 ];
 
-export function registerById(id) {
-  return REGISTERS.find((r) => r.id === id) || null;
+// Registri personalizzati dal manuale (piano HACCP, `customRegisters`):
+// stessa forma dei registri qui sopra, con una regola di conformità
+// generica ricavata dai campi — number fuori da min/max, checkbox diversa
+// da mustBe, opzione di select marcata nonConforming.
+export function customRegisterFromPlan(def) {
+  const fields = def.fields.map((f) => ({
+    ...f,
+    options: f.type === "select" ? (f.options || []) : undefined,
+  }));
+  return {
+    id: def.id,
+    label: def.label,
+    icon: "ClipboardList",
+    group: def.group || "gestione",
+    plan: "manuale",
+    custom: true,
+    description: def.description || "Registro previsto dal manuale HACCP del locale.",
+    fields,
+    check: (v) => {
+      const reasons = [];
+      for (const f of fields) {
+        const value = v[f.key];
+        if (f.type === "number") {
+          const n = num(value);
+          if (n === null) continue;
+          if (typeof f.min === "number" && n < f.min) reasons.push(`${f.label}: sotto ${f.min}`);
+          if (typeof f.max === "number" && n > f.max) reasons.push(`${f.label}: sopra ${f.max}`);
+        } else if (f.type === "checkbox" && typeof f.mustBe === "boolean" && !!value !== f.mustBe) {
+          reasons.push(`${f.label}: ${f.mustBe ? "no" : "sì"}`);
+        } else if (f.type === "select") {
+          const opt = f.options.find((o) => o.id === value);
+          if (opt?.nonConforming) reasons.push(`${f.label}: ${opt.label}`);
+        }
+      }
+      return reasons;
+    },
+    summary: (v) => fields.slice(0, 2).map((f) => v[f.key]).filter(Boolean).join(" · "),
+  };
+}
+
+// Tutti i registri disponibili: quelli dell'app + quelli del manuale.
+export function allRegisters(customDefs = []) {
+  return [...REGISTERS, ...customDefs.map(customRegisterFromPlan)];
+}
+
+export function registerById(id, customDefs = []) {
+  return allRegisters(customDefs).find((r) => r.id === id) || null;
 }
 
 // Valori iniziali di un modulo vuoto: defaultValue se dichiarato, false

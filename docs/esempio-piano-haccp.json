@@ -1,0 +1,90 @@
+{
+  "schemaVersion": "1.0",
+  "establishment": {
+    "name": "Masseria della Piana",
+    "activityType": "Agriturismo con ristorazione",
+    "address": "Candidoni (RC)",
+    "haccpManager": "Titolare",
+    "manualVersion": "Rev. 1 (esempio)",
+    "manualDate": "2026-01-15"
+  },
+  "zones": [
+    { "id": "cucina", "name": "Cucina" },
+    { "id": "bar", "name": "Bar" },
+    { "id": "magazzino", "name": "Magazzino" },
+    { "id": "sala", "name": "Sala" }
+  ],
+  "equipment": [
+    { "id": "frigo-carni", "name": "Frigo carni", "zoneId": "cucina", "kind": "frigorifero", "tMin": 0, "tMax": 4 },
+    { "id": "freezer", "name": "Freezer", "zoneId": "cucina", "kind": "congelatore", "tMin": -22, "tMax": -18 },
+    { "id": "frigo-bar", "name": "Frigo bar", "zoneId": "bar", "kind": "frigorifero", "tMin": 2, "tMax": 6 },
+    { "id": "cella-latticini", "name": "Cella latticini", "zoneId": "magazzino", "kind": "cella-positiva", "tMin": 0, "tMax": 4 }
+  ],
+  "cleaningTasks": [
+    { "id": "banco-lavoro", "name": "Sanificazione banco lavoro", "zoneId": "cucina", "frequency": "giornaliera", "product": "Sgrassante alcalino", "dwellTime": "5 minuti", "ppe": "Guanti" },
+    { "id": "pavimenti-cucina", "name": "Lavaggio pavimenti cucina", "zoneId": "cucina", "frequency": "giornaliera", "product": "Detergente sanificante", "dwellTime": "10 minuti", "ppe": "Guanti, scarpe antiscivolo" },
+    { "id": "cella-frigo", "name": "Pulizia cella frigorifera", "zoneId": "cucina", "frequency": "settimanale", "product": "Detergente neutro", "dwellTime": "10 minuti", "ppe": "Guanti, mascherina" },
+    { "id": "cappa", "name": "Sgrassatura filtri cappa", "zoneId": "cucina", "frequency": "mensile", "product": "Sgrassante forte", "dwellTime": "15 minuti", "ppe": "Guanti, occhiali" }
+  ],
+  "suppliers": [
+    { "id": "caseificio", "name": "Caseificio Aspromonte", "products": "Latticini" },
+    { "id": "macelleria", "name": "Macelleria della Piana", "products": "Carni fresche" }
+  ],
+  "limits": {
+    "cookingCoreMin": 75,
+    "chillPositiveEndMax": 3,
+    "chillPositiveMinutesMax": 90,
+    "fryingPolarMax": 25,
+    "expiryWarningDays": 3
+  },
+  "ccp": [
+    { "id": "ricevimento", "code": "CCP1", "step": "Ricevimento merci", "hazard": "Biologico: proliferazione microbica per rottura della catena del freddo", "criticalLimit": "Refrigerati ≤ +4 °C, congelati ≤ -18 °C all'arrivo", "monitoring": "A ogni consegna, termometro a sonda", "correctiveAction": "Respingere la merce e annotare la non conformità" },
+    { "id": "conservazione", "code": "CCP2", "step": "Conservazione a freddo", "hazard": "Biologico: proliferazione microbica", "criticalLimit": "Range di ogni apparecchio", "monitoring": "Due volte al giorno (apertura e chiusura)", "correctiveAction": "Spostare i prodotti, chiamare il tecnico, valutare l'idoneità degli alimenti" },
+    { "id": "cottura", "code": "CCP3", "step": "Cottura", "hazard": "Biologico: sopravvivenza di patogeni", "criticalLimit": "≥ 75 °C al cuore", "monitoring": "A ogni cottura di carni e preparazioni a rischio", "correctiveAction": "Proseguire la cottura fino al raggiungimento del limite" },
+    { "id": "abbattimento", "code": "CCP4", "step": "Raffreddamento rapido", "hazard": "Biologico: germinazione di spore", "criticalLimit": "+3 °C al cuore entro 90 minuti", "monitoring": "A ogni ciclo", "correctiveAction": "Eliminare il prodotto se il limite non è rispettato" }
+  ],
+  "customRegisters": [
+    {
+      "id": "lavastoviglie",
+      "label": "Lavastoviglie",
+      "description": "Temperatura dell'acqua di risciacquo.",
+      "group": "quotidiani",
+      "fields": [
+        { "key": "rinseTemp", "label": "Temperatura risciacquo (°C)", "type": "number", "required": true, "min": 80, "placeholder": "82" },
+        { "key": "detergentOk", "label": "Detergente e brillantante presenti", "type": "checkbox", "mustBe": true }
+      ]
+    },
+    {
+      "id": "acqua",
+      "label": "Acqua potabile",
+      "description": "Controllo visivo e olfattivo dell'acqua di rete.",
+      "group": "gestione",
+      "fields": [
+        { "key": "point", "label": "Punto di prelievo", "type": "text", "required": true, "placeholder": "Lavello cucina" },
+        { "key": "outcome", "label": "Esito", "type": "select", "required": true, "options": [
+          { "id": "limpida", "label": "Limpida, inodore" },
+          { "id": "anomala", "label": "Torbida o con odore", "nonConforming": true }
+        ] }
+      ]
+    }
+  ],
+  "controls": [
+    { "id": "temp-apertura-chiusura", "title": "Temperature frigo e celle", "register": "temperature", "frequency": { "type": "giornaliera", "moments": ["apertura", "chiusura"] }, "ccpId": "conservazione", "instructions": "Leggere il display di ogni apparecchio e confermare con termometro a sonda una volta a settimana.", "manualRef": "§ 6.2" },
+    { "id": "pulizia-banco", "title": "Sanificazione banco lavoro", "register": "pulizie", "cleaningTaskId": "banco-lavoro", "frequency": { "type": "giornaliera", "moments": ["chiusura"] } },
+    { "id": "pulizia-pavimenti", "title": "Lavaggio pavimenti cucina", "register": "pulizie", "cleaningTaskId": "pavimenti-cucina", "frequency": { "type": "giornaliera", "moments": ["chiusura"] } },
+    { "id": "pulizia-cella", "title": "Pulizia cella frigorifera", "register": "pulizie", "cleaningTaskId": "cella-frigo", "frequency": { "type": "settimanale", "weekdays": ["lun"] } },
+    { "id": "pulizia-cappa", "title": "Sgrassatura filtri cappa", "register": "pulizie", "cleaningTaskId": "cappa", "frequency": { "type": "mensile", "dayOfMonth": 1 } },
+    { "id": "lavastoviglie-servizio", "title": "Temperatura lavastoviglie", "register": "lavastoviglie", "frequency": { "type": "giornaliera", "moments": ["servizio"] }, "instructions": "A metà servizio, leggere il termometro del risciacquo: almeno 80 °C." },
+    { "id": "olio-giornaliero", "title": "Controllo olio friggitrice", "register": "olio", "frequency": { "type": "giornaliera", "moments": ["chiusura"] }, "instructions": "Misurare i composti polari con il tester; sostituire l'olio oltre il 25%." },
+    { "id": "cotture", "title": "Temperatura al cuore delle cotture", "register": "cotture", "frequency": { "type": "al-bisogno" }, "ccpId": "cottura" },
+    { "id": "abbattimento", "title": "Ciclo di abbattimento", "register": "abbattimento", "frequency": { "type": "al-bisogno" }, "ccpId": "abbattimento" },
+    { "id": "ricevimento", "title": "Controllo merce in arrivo", "register": "accettazione", "frequency": { "type": "al-bisogno" }, "ccpId": "ricevimento" },
+    { "id": "infestanti-mensile", "title": "Ispezione trappole ed esche", "register": "infestanti", "frequency": { "type": "mensile", "dayOfMonth": 15 }, "responsible": "admin" },
+    { "id": "acqua-mensile", "title": "Controllo acqua potabile", "register": "acqua", "frequency": { "type": "mensile", "dayOfMonth": 1 }, "responsible": "admin" }
+  ],
+  "documents": [
+    { "id": "contratto-pest", "title": "Contratto pest control", "expiry": "2027-03-31" },
+    { "id": "analisi-acqua", "title": "Analisi di laboratorio acqua", "expiry": "2026-12-20" }
+  ],
+  "notes": "Piano di esempio a scopo dimostrativo, non tratto da un manuale reale."
+}

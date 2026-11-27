@@ -395,3 +395,18 @@ export function todayIso() {
   const d = new Date();
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
+
+// true su schermi larghi (tablet in orizzontale, desktop): la dashboard
+// passa da una colonna con navigazione in fondo a due colonne con barra
+// laterale. Una sola navigazione resa alla volta, mai due copie.
+export function useWide(minWidth = 1024) {
+  const query = `(min-width: ${minWidth}px)`;
+  const [wide, setWide] = useState(() => typeof window !== "undefined" && window.matchMedia(query).matches);
+  useEffect(() => {
+    const mq = window.matchMedia(query);
+    const onChange = () => setWide(mq.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, [query]);
+  return wide;
+}

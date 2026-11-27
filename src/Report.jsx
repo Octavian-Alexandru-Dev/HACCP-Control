@@ -14,13 +14,17 @@ import { subscribeEquipment, equipmentByZone } from "./equipment";
 import { fetchLogsInRange, startOfDay, endOfDay } from "./temperatureLogs";
 import { fetchCleaningLogsInRange } from "./cleaningLogs";
 import { fetchEntriesInRange } from "./registerEntries";
-import { REGISTERS } from "./registers";
+import { allRegisters } from "./registers";
+import { planCustomRegisters } from "./plan";
 import { fetchSupplierNames } from "./suppliers";
 import { fetchSignatures } from "./staffProfile";
 
-// Registri a modulo esportabili (registers.js) + le Produzioni, che usano
-// la stessa collection con una forma propria (productions.js).
-const REPORTABLE_REGISTERS = [...REGISTERS.map((r) => ({ id: r.id, label: r.label })), { id: "produzione", label: "Produzioni" }];
+// Registri a modulo esportabili (registers.js, più quelli del manuale del
+// locale) + le Produzioni, che usano la stessa collection con una forma
+// propria (productions.js).
+function reportableRegisters(customDefs) {
+  return [...allRegisters(customDefs).map((r) => ({ id: r.id, label: r.label })), { id: "produzione", label: "Produzioni" }];
+}
 
 const STORAGE_KEY = "hc-report-payload";
 
@@ -35,7 +39,9 @@ function defaultRange() {
   return { from: isoDate(from), to: isoDate(to) };
 }
 
-export default function Report({ onBack }) {
+export default function Report({ onBack, planDoc = null }) {
+  const customDefs = planCustomRegisters(planDoc);
+  const REPORTABLE_REGISTERS = reportableRegisters(customDefs);
   const session = useStaffSession();
   const [zones, setZones] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
@@ -44,8 +50,9 @@ export default function Report({ onBack }) {
   const [equipmentId, setEquipmentId] = useState("all");
   const [includeTemperature, setIncludeTemperature] = useState(true);
   const [includeCleaning, setIncludeCleaning] = useState(true);
-  const [registerTypes, setRegisterTypes] = useState(() => REPORTABLE_REGISTERS.map((r) => r.id));
-  const toggleRegister = (id) => setRegisterTypes((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
+  const [excludedTypes, setExcludedTypes] = useState([]);
+  const registerTypes = REPORTABLE_REGISTERS.map((r) => r.id).filter((id) => !excludedTypes.includes(id));
+  const toggleRegister = (id) => setExcludedTypes((prev) => (prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]));
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
 
@@ -113,6 +120,7 @@ export default function Report({ onBack }) {
         cleaningLogs: includeCleaning ? cleaningLogs.map((l) => ({ ...l, zoneName: zoneNames[l.zoneId] || "—" })) : null,
         registerTypes,
         registerEntries,
+        customRegisters: customDefs,
         suppliers: await fetchSupplierNames(registerEntries),
         signatures,
       };

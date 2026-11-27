@@ -16,8 +16,8 @@ const REGISTER_LABELS = { produzione: "Produzioni" };
 
 // Tabella generica di un registro a modulo: una colonna per campo
 // dichiarato in registers.js, più esito/azione correttiva e firma.
-function RegisterTable({ type, entries, suppliers, signatures }) {
-  const register = registerById(type);
+function RegisterTable({ type, entries, suppliers, signatures, customDefs }) {
+  const register = registerById(type, customDefs);
   const title = register?.label || REGISTER_LABELS[type] || type;
   const columns = register
     ? register.fields.map((f) => ({ key: f.key, label: f.label.replace(/ \(.*\)$/, ""), render: (v) => displayValue(f, v[f.key], { suppliers }) }))
@@ -192,6 +192,7 @@ export default function PrintReport() {
             type={type}
             entries={(payload.registerEntries || []).filter((e) => e.registerType === type)}
             suppliers={payload.suppliers || []}
+            customDefs={payload.customRegisters || []}
             signatures={payload.signatures}
           />
         ))}

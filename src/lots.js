@@ -71,12 +71,13 @@ export function daysToExpiry(expiry, today = new Date()) {
 
 export const EXPIRY_WARNING_DAYS = 3;
 
-export function expiryState(lot, today = new Date()) {
+// `warningDays`: preavviso, dal piano HACCP (limits.expiryWarningDays) se c'è.
+export function expiryState(lot, today = new Date(), warningDays = EXPIRY_WARNING_DAYS) {
   if (lot.status !== "disponibile") return "chiuso";
   const days = daysToExpiry(lot.expiry, today);
   if (days === null) return "nd";
   if (days < 0) return "scaduto";
-  if (days <= EXPIRY_WARNING_DAYS) return "in-scadenza";
+  if (days <= warningDays) return "in-scadenza";
   return "ok";
 }
 

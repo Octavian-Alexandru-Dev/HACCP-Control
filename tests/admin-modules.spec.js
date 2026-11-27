@@ -55,14 +55,18 @@ test.describe("Amministrazione: fornitori, ricette, moduli, backup, report", () 
     // "Rifiuti e scarti" non è usato da nessun altro test in parallelo.
     const toggle = page.getByRole("checkbox", { name: "Rifiuti e scarti" });
     await expect(toggle).toBeChecked({ timeout: 10_000 });
+    await expect(toggle).toBeEnabled();
     try {
       await toggle.uncheck();
       await page.getByRole("button", { name: "Torna indietro" }).click();
-      await expect(page.getByRole("button", { name: "Cotture" })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Cotture", exact: true })).toBeVisible();
       await expect(page.getByRole("button", { name: "Rifiuti e scarti" })).toHaveCount(0);
     } finally {
       await page.goto("/?sezione=anagrafica");
-      await page.getByRole("checkbox", { name: "Rifiuti e scarti" }).check();
+      // Prima lo stato salvato (spento), poi la riattivazione.
+      const again = page.getByRole("checkbox", { name: "Rifiuti e scarti" });
+      await expect(again).not.toBeChecked({ timeout: 10_000 });
+      await again.check();
     }
     await page.getByRole("button", { name: "Torna indietro" }).click();
     await expect(page.getByRole("button", { name: "Rifiuti e scarti" })).toBeVisible({ timeout: 10_000 });

@@ -1,0 +1,245 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/octavian-alexandru-dev/HACCP-Control/docs/piano-haccp.schema.json",
+  "title": "Piano HACCP",
+  "description": "Traduzione strutturata del manuale di autocontrollo HACCP di un'attività alimentare. Prodotto da un agente a partire dal PDF del manuale e importato in HACCP Control (Anagrafica → Piano HACCP), che ne ricava anagrafiche, limiti critici e calendario dei controlli. Tutti i testi sono in italiano. Gli `id` sono slug stabili (minuscolo, cifre, trattini): reimportando una versione aggiornata del manuale gli elementi con lo stesso id vengono aggiornati, non duplicati.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "establishment", "zones", "controls"],
+  "properties": {
+    "schemaVersion": { "const": "1.0" },
+
+    "establishment": {
+      "description": "Dati dell'attività come riportati nel manuale.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "Ragione sociale o insegna." },
+        "activityType": { "type": "string", "description": "Es. ristorante, agriturismo, pizzeria, bar, laboratorio." },
+        "address": { "type": "string" },
+        "vatNumber": { "type": "string" },
+        "haccpManager": { "type": "string", "description": "Responsabile del piano di autocontrollo (RSPP/titolare)." },
+        "consultant": { "type": "string", "description": "Consulente o studio che ha redatto il manuale." },
+        "manualVersion": { "type": "string", "description": "Revisione del manuale, es. \"Rev. 3\"." },
+        "manualDate": { "$ref": "#/$defs/date" }
+      }
+    },
+
+    "zones": {
+      "description": "Aree/locali citati nel manuale (cucina, sala, bar, magazzino, celle…).",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string", "minLength": 1 }
+        }
+      }
+    },
+
+    "equipment": {
+      "description": "Apparecchiature soggette a controllo temperatura, con il range di tolleranza del manuale.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "zoneId", "tMin", "tMax"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string", "minLength": 1 },
+          "zoneId": { "$ref": "#/$defs/id" },
+          "kind": { "enum": ["frigorifero", "congelatore", "cella-positiva", "cella-negativa", "abbattitore", "vetrina", "banco-caldo", "altro"] },
+          "tMin": { "type": "number", "description": "°C" },
+          "tMax": { "type": "number", "description": "°C, ≥ tMin" }
+        }
+      }
+    },
+
+    "cleaningTasks": {
+      "description": "Piano di pulizia e sanificazione.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name", "zoneId", "frequency"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string", "minLength": 1 },
+          "zoneId": { "$ref": "#/$defs/id" },
+          "frequency": { "enum": ["giornaliera", "settimanale", "mensile"] },
+          "product": { "type": "string" },
+          "dwellTime": { "type": "string", "description": "Tempo di posa, es. \"5 minuti\"." },
+          "ppe": { "type": "string", "description": "DPI richiesti." }
+        }
+      }
+    },
+
+    "suppliers": {
+      "description": "Fornitori qualificati elencati nel manuale.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "name"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "name": { "type": "string", "minLength": 1 },
+          "vat": { "type": "string" },
+          "phone": { "type": "string" },
+          "email": { "type": "string" },
+          "products": { "type": "string" }
+        }
+      }
+    },
+
+    "limits": {
+      "description": "Limiti critici del manuale che sostituiscono quelli predefiniti dell'app. Indicare solo quelli presenti nel manuale.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "cookingCoreMin": { "type": "number", "description": "Temperatura minima al cuore in cottura (°C). Predefinito 75." },
+        "chillPositiveEndMax": { "type": "number", "description": "Abbattimento positivo: temperatura finale massima (°C). Predefinito 3." },
+        "chillPositiveMinutesMax": { "type": "number", "description": "Abbattimento positivo: durata massima (minuti). Predefinito 90." },
+        "chillNegativeEndMax": { "type": "number", "description": "Abbattimento negativo: temperatura finale massima (°C). Predefinito -18." },
+        "chillNegativeMinutesMax": { "type": "number", "description": "Abbattimento negativo: durata massima (minuti). Predefinito 240." },
+        "thawFridgeMax": { "type": "number", "description": "Decongelamento in frigo: temperatura massima (°C). Predefinito 4." },
+        "fryingPolarMax": { "type": "number", "description": "Olio di frittura: composti polari massimi (%). Predefinito 25." },
+        "expiryWarningDays": { "type": "integer", "minimum": 0, "description": "Giorni di preavviso per i lotti in scadenza. Predefinito 3." }
+      }
+    },
+
+    "ccp": {
+      "description": "Punti critici di controllo dell'analisi dei pericoli.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "step", "hazard", "criticalLimit"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "code": { "type": "string", "description": "Codice nel manuale, es. \"CCP2\"." },
+          "step": { "type": "string", "description": "Fase del processo, es. \"Cottura\"." },
+          "hazard": { "type": "string", "description": "Pericolo (biologico, chimico, fisico) e descrizione." },
+          "criticalLimit": { "type": "string" },
+          "monitoring": { "type": "string", "description": "Come e quanto spesso si monitora." },
+          "correctiveAction": { "type": "string" },
+          "verification": { "type": "string" }
+        }
+      }
+    },
+
+    "customRegisters": {
+      "description": "Registri previsti dal manuale che l'app non ha già (es. controllo acqua potabile, temperatura lavastoviglie, controllo olio in vetrina). Quelli già presenti nell'app (vedi $defs/builtinRegister) NON vanno ridefiniti.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "label", "fields"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "label": { "type": "string", "minLength": 1 },
+          "description": { "type": "string" },
+          "group": { "enum": ["quotidiani", "merci", "gestione"], "default": "gestione" },
+          "fields": { "type": "array", "minItems": 1, "items": { "$ref": "#/$defs/field" } }
+        }
+      }
+    },
+
+    "controls": {
+      "description": "Il calendario dei controlli: cosa va fatto, ogni quanto, in quale momento. È ciò che la dashboard \"Oggi\" mostra al personale.",
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title", "register", "frequency"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string", "minLength": 1, "description": "Testo breve mostrato in dashboard, es. \"Temperature celle e frigo\"." },
+          "register": {
+            "description": "Dove si registra: un registro dell'app o l'id di un customRegister.",
+            "anyOf": [{ "$ref": "#/$defs/builtinRegister" }, { "$ref": "#/$defs/id" }]
+          },
+          "equipmentIds": { "type": "array", "items": { "$ref": "#/$defs/id" }, "description": "Solo per register=temperature: apparecchi da rilevare (vuoto = tutti quelli della zona, o tutti)." },
+          "cleaningTaskId": { "$ref": "#/$defs/id", "description": "Solo per register=pulizie." },
+          "zoneId": { "$ref": "#/$defs/id" },
+          "ccpId": { "$ref": "#/$defs/id", "description": "CCP a cui si riferisce il controllo, se c'è." },
+          "frequency": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["type"],
+            "properties": {
+              "type": { "enum": ["giornaliera", "settimanale", "mensile", "annuale", "al-bisogno"], "description": "al-bisogno = a ogni evento (es. ogni consegna, ogni cottura): non compare nel calendario ma tra le azioni rapide." },
+              "moments": { "type": "array", "items": { "enum": ["apertura", "servizio", "chiusura"] }, "description": "Solo giornaliera: momenti della giornata. Assente = una volta in giornata." },
+              "weekdays": { "type": "array", "items": { "enum": ["lun", "mar", "mer", "gio", "ven", "sab", "dom"] }, "description": "Giornaliera: giorni di apertura (assente = tutti). Settimanale: giorno consigliato." },
+              "dayOfMonth": { "type": "integer", "minimum": 1, "maximum": 28, "description": "Solo mensile: giorno consigliato." },
+              "month": { "type": "integer", "minimum": 1, "maximum": 12, "description": "Solo annuale." }
+            }
+          },
+          "responsible": { "enum": ["operatore", "admin"], "default": "operatore" },
+          "instructions": { "type": "string", "description": "Come si esegue il controllo, citato o riassunto dal manuale. Mostrato sopra il modulo di registrazione." },
+          "manualRef": { "type": "string", "description": "Riferimento nel manuale, es. \"§ 5.2, pag. 14\"." }
+        }
+      }
+    },
+
+    "documents": {
+      "description": "Documenti e adempimenti con scadenza (attestati, contratti pest control, analisi acqua, manutenzione estintori…).",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "title"],
+        "properties": {
+          "id": { "$ref": "#/$defs/id" },
+          "title": { "type": "string" },
+          "expiry": { "$ref": "#/$defs/date" },
+          "notes": { "type": "string" }
+        }
+      }
+    },
+
+    "notes": { "type": "string", "description": "Ciò che il manuale prevede ma che non trova posto altrove, o dubbi dell'agente da verificare." }
+  },
+
+  "$defs": {
+    "id": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,48}$" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "builtinRegister": {
+      "enum": ["temperature", "pulizie", "cotture", "abbattimento", "decongelamento", "olio", "accettazione", "manutenzione", "infestanti", "nonconformita", "formazione", "rifiuti", "produzione"]
+    },
+    "field": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["key", "label", "type"],
+      "properties": {
+        "key": { "type": "string", "pattern": "^[a-zA-Z][a-zA-Z0-9]{0,30}$" },
+        "label": { "type": "string" },
+        "type": { "enum": ["text", "textarea", "number", "date", "select", "checkbox"] },
+        "required": { "type": "boolean" },
+        "placeholder": { "type": "string" },
+        "min": { "type": "number", "description": "number: sotto → non conforme." },
+        "max": { "type": "number", "description": "number: sopra → non conforme." },
+        "mustBe": { "type": "boolean", "description": "checkbox: valore diverso → non conforme (es. true per \"Sigillo integro\")." },
+        "options": {
+          "type": "array",
+          "description": "select: opzioni; nonConforming=true rende non conforme la voce.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "label"],
+            "properties": {
+              "id": { "type": "string" },
+              "label": { "type": "string" },
+              "nonConforming": { "type": "boolean" }
+            }
+          }
+        }
+      }
+    }
+  }
+}

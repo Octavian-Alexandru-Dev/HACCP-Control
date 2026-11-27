@@ -21,7 +21,7 @@ test.describe("Registri a modulo", () => {
   test("Cotture: una cottura conforme si registra subito", async ({ page }) => {
     await page.goto("/");
     await staffLogin(page, TEST_OPERATOR);
-    await page.getByRole("button", { name: "Cotture" }).click();
+    await page.getByRole("button", { name: "Cotture", exact: true }).click();
 
     await page.getByLabel(/^prodotto/i).fill(PRODUCT_OK);
     await page.getByLabel(/temperatura al cuore/i).fill("82");
@@ -36,7 +36,7 @@ test.describe("Registri a modulo", () => {
   test("Cotture: sotto i 75 °C chiede l'azione correttiva e salva la voce come non conforme", async ({ page }) => {
     await page.goto("/");
     await staffLogin(page, TEST_OPERATOR);
-    await page.getByRole("button", { name: "Cotture" }).click();
+    await page.getByRole("button", { name: "Cotture", exact: true }).click();
 
     await page.getByLabel(/^prodotto/i).fill(PRODUCT_KO);
     await page.getByLabel(/temperatura al cuore/i).fill("62");

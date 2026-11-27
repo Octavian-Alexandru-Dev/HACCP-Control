@@ -19,11 +19,12 @@ import { subscribeSuppliers } from "./suppliers";
 import { ALLERGENS } from "./recipes";
 import { openLabel, labelFromLot } from "./labels";
 import { displayValue } from "./registers";
+import { planLimits } from "./plan";
 
 const fmtDate = (iso) => displayValue({ type: "date" }, iso);
 
-function ExpiryPill({ lot }) {
-  const state = expiryState(lot);
+function ExpiryPill({ lot, warningDays }) {
+  const state = expiryState(lot, new Date(), warningDays);
   const days = daysToExpiry(lot.expiry);
   if (state === "chiuso") return <StatusPill color={STATUS.idle}>{LOT_STATUSES.find((s) => s.id === lot.status)?.label}</StatusPill>;
   if (state === "scaduto") return <StatusPill color={STATUS.danger}>Scaduto</StatusPill>;
@@ -32,7 +33,7 @@ function ExpiryPill({ lot }) {
   return <StatusPill color={STATUS.ok}>Valido</StatusPill>;
 }
 
-function LotRow({ lot, supplierName, onOpen }) {
+function LotRow({ lot, supplierName, onOpen, warningDays }) {
   return (
     <button
       type="button"
@@ -48,12 +49,12 @@ function LotRow({ lot, supplierName, onOpen }) {
           {lot.expiry ? ` · scad. ${fmtDate(lot.expiry)}` : ""}
         </div>
       </div>
-      <ExpiryPill lot={lot} />
+      <ExpiryPill lot={lot} warningDays={warningDays} />
     </button>
   );
 }
 
-function LotDetail({ lot, lots, suppliers, session, onBack, onOpen }) {
+function LotDetail({ lot, lots, suppliers, session, onBack, onOpen, warningDays }) {
   const supplier = suppliers.find((s) => s.id === lot.supplierId);
   const usedIn = lotsUsing(lots, lot.id);
   const [busy, setBusy] = useState(false);
@@ -72,7 +73,7 @@ function LotDetail({ lot, lots, suppliers, session, onBack, onOpen }) {
             <div className="hc-display" style={{ fontSize: TYPE.heading }}>{lot.product}</div>
             <div style={{ fontSize: TYPE.body, fontWeight: 600 }}>Lotto {lot.code}</div>
           </div>
-          <ExpiryPill lot={lot} />
+          <ExpiryPill lot={lot} warningDays={warningDays} />
         </div>
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(180px, 1fr))", gap: "6px 16px", fontSize: TYPE.small }}>
           <span><span style={{ color: "var(--ink-soft)" }}>Origine:</span> {lot.origin === "produzione" ? "Produzione interna" : "Ingresso merce"}</span>
@@ -104,7 +105,7 @@ function LotDetail({ lot, lots, suppliers, session, onBack, onOpen }) {
           {(lot.ingredients || []).length === 0 ? <EmptyState title="Nessun ingrediente registrato" /> : lot.ingredients.map((ing) => {
             const src = lots.find((l) => l.id === ing.lotId);
             return src ? (
-              <LotRow key={ing.name} lot={src} supplierName={suppliers.find((s) => s.id === src.supplierId)?.name} onOpen={() => onOpen(src.id)} />
+              <LotRow key={ing.name} lot={src} supplierName={suppliers.find((s) => s.id === src.supplierId)?.name} onOpen={() => onOpen(src.id)} warningDays={warningDays} />
             ) : (
               <div key={ing.name} className="hc-card" style={{ padding: SPACE.md, marginBottom: SPACE.sm, fontSize: TYPE.small }}>
                 {ing.name} · <span style={{ color: "var(--ink-soft)" }}>nessun lotto collegato</span>
@@ -116,7 +117,7 @@ function LotDetail({ lot, lots, suppliers, session, onBack, onOpen }) {
       <SectionTitle>Usato in (a valle)</SectionTitle>
       {usedIn.length === 0 ? (
         <EmptyState title="Non ancora usato in produzioni" />
-      ) : usedIn.map((l) => <LotRow key={l.id} lot={l} onOpen={() => onOpen(l.id)} />)}
+      ) : usedIn.map((l) => <LotRow key={l.id} lot={l} onOpen={() => onOpen(l.id)} warningDays={warningDays} />)}
     </div>
   );
 }
@@ -128,7 +129,9 @@ const FILTERS = [
   { id: "tutti", label: "Tutti" },
 ];
 
-export default function Traceability({ onBack, initialFilter = "disponibili" }) {
+export default function Traceability({ onBack, initialFilter = "disponibili", planDoc = null }) {
+  // Preavviso di scadenza dal manuale del locale, se c'è (default 3 giorni).
+  const warningDays = planLimits(planDoc).expiryWarningDays;
   const session = useStaffSession();
   const [lots, setLots] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
@@ -142,10 +145,10 @@ export default function Traceability({ onBack, initialFilter = "disponibili" }) 
   const visible = useMemo(() => {
     let list = searchLots(lots, q, { suppliers });
     if (filter === "disponibili") list = list.filter((l) => l.status === "disponibile");
-    if (filter === "in-scadenza") list = list.filter((l) => expiryState(l) === "in-scadenza");
-    if (filter === "scaduti") list = list.filter((l) => expiryState(l) === "scaduto");
+    if (filter === "in-scadenza") list = list.filter((l) => expiryState(l, new Date(), warningDays) === "in-scadenza");
+    if (filter === "scaduti") list = list.filter((l) => expiryState(l, new Date(), warningDays) === "scaduto");
     return list;
-  }, [lots, q, filter, suppliers]);
+  }, [lots, q, filter, suppliers, warningDays]);
 
   if (session.status !== "ready") return null;
   const openLot = lots.find((l) => l.id === openId);
@@ -155,7 +158,7 @@ export default function Traceability({ onBack, initialFilter = "disponibili" }) 
       <TopBar title="Lotti e tracciabilità" onBack={onBack} />
       <div style={{ maxWidth: 760, margin: "0 auto", padding: SPACE.lg }}>
         {openLot ? (
-          <LotDetail lot={openLot} lots={lots} suppliers={suppliers} session={session} onBack={() => setOpenId(null)} onOpen={setOpenId} />
+          <LotDetail lot={openLot} lots={lots} suppliers={suppliers} session={session} onBack={() => setOpenId(null)} onOpen={setOpenId} warningDays={warningDays} />
         ) : (
           <>
             <div style={{ position: "relative", marginBottom: SPACE.md }}>
@@ -174,7 +177,7 @@ export default function Traceability({ onBack, initialFilter = "disponibili" }) 
             {visible.length === 0 ? (
               <EmptyState icon={Boxes} title="Nessun lotto" message={q ? "Nessun risultato per questa ricerca." : "I lotti nascono dall'Accettazione merce e dalle Produzioni."} />
             ) : visible.map((lot) => (
-              <LotRow key={lot.id} lot={lot} supplierName={suppliers.find((s) => s.id === lot.supplierId)?.name} onOpen={() => setOpenId(lot.id)} />
+              <LotRow key={lot.id} lot={lot} supplierName={suppliers.find((s) => s.id === lot.supplierId)?.name} onOpen={() => setOpenId(lot.id)} warningDays={warningDays} />
             ))}
           </>
         )}

@@ -10,7 +10,8 @@ Dopo aver implementato o modificato una feature UI (`TemperatureCheck.jsx`,
 `CleaningPlan.jsx`, `Admin.jsx`, `Report.jsx`, `PrintReport.jsx`,
 `Profile.jsx`, `shared.jsx`, `staff-shared.jsx`, `App.jsx`,
 `RegisterView.jsx`, `Production.jsx`, `Traceability.jsx`, `Recipes.jsx`,
-`Label.jsx`, `Guide.jsx`, `DemoData.jsx`), verifica tu
+`Label.jsx`, `Guide.jsx`, `DemoData.jsx`, `Dashboard.jsx`, `PlanView.jsx`),
+verifica tu
 stesso prima di considerare il lavoro concluso:
 
 ```
@@ -56,6 +57,16 @@ Note:
   `createLot`, `recordProduction` restituiscono `{ id, saved }`): con la
   cache offline la promessa si risolve solo alla conferma del server.
   Non reintrodurre `await` prima di svuotare un modulo.
+- `tests/piano-haccp.spec.js` gira nel progetto Playwright `piano`, che
+  dipende da `chromium`: importare un piano cambia stato globale
+  (settings/plan, moduli attivi), quindi deve girare da solo dopo gli
+  altri spec. Il piano di test elenca tutti i registri dell'app come
+  controlli "al bisogno" per non nasconderne nessuno.
+- Il formato del piano HACCP è un contratto con l'agente esterno:
+  se cambi `src/plan.js` (validazione) aggiorna anche
+  `docs/piano-haccp.schema.json`, `docs/piano-haccp.md` e l'esempio.
+- Calendario: mai linguaggio di "ritardo" (Da fare / Fatto), vale per
+  tutto `schedule.js` e `Dashboard.jsx`, non solo per le pulizie.
 - Quando aggiungi una nuova feature UI, aggiungi o estendi uno spec in
   `tests/` accanto ad essa.
 

@@ -114,13 +114,15 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
   );
 }
 
-export default function TemperatureCheck({ onBack }) {
+// `initialSlot`: fascia scelta dalla dashboard (riga "Apertura"/"Chiusura"
+// del calendario dei controlli); altrimenti quella suggerita dall'ora.
+export default function TemperatureCheck({ onBack, initialSlot = null }) {
   const session = useStaffSession();
   const [zones, setZones] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
   const [todayLogs, setTodayLogs] = useState([]);
   const [selectedZoneId, setSelectedZoneId] = useState(null);
-  const [slot, setSlot] = useState(suggestedSlot);
+  const [slot, setSlot] = useState(() => initialSlot || suggestedSlot());
 
   useEffect(() => subscribeZones(setZones, (err) => console.error("[temperature] Errore lettura zone:", err)), []);
   useEffect(() => subscribeEquipment(setEquipmentList, (err) => console.error("[temperature] Errore lettura apparecchiature:", err)), []);

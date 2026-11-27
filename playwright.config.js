@@ -20,7 +20,11 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] } },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /piano-haccp\.spec\.js/ },
+    // L'importazione del piano HACCP cambia stato globale (settings/plan,
+    // moduli attivi, calendario della dashboard): gira da sola, dopo tutti
+    // gli altri spec, così non interferisce con i test in parallelo.
+    { name: "piano", use: { ...devices["Desktop Chrome"] }, testMatch: /piano-haccp\.spec\.js/, dependencies: ["chromium"] },
   ],
   webServer: {
     command: "npm run dev",

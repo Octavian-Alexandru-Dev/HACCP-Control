@@ -8,13 +8,14 @@
 // correttiva prima di salvare (blocco soft); valore e azione vengono
 // salvati insieme.
 import React, { useState, useEffect, useMemo } from "react";
-import { AlertTriangle, Check, Save, Lock } from "lucide-react";
+import { AlertTriangle, Check, Save, Lock, BookText } from "lucide-react";
 import {
   TopBar, Field, TextInput, TextArea, Select, PrimaryButton, SecondaryButton, EmptyState, StatusPill, SectionTitle, ErrorLine,
   formatDateTime, STATUS, TYPE, SPACE,
 } from "./shared";
 import { useStaffSession } from "./staff-shared";
 import { registerById, initialValues, missingRequired, displayValue } from "./registers";
+import { planLimits, planCustomRegisters } from "./plan";
 import { registerIcon } from "./icons";
 import { subscribeRecentEntries, recordRegisterEntry, closeNonConformity } from "./registerEntries";
 import { subscribeSuppliers } from "./suppliers";
@@ -65,13 +66,13 @@ function FieldInput({ id, field, value, onChange, suppliers, lots }) {
   }
 }
 
-function EntryForm({ register, session, suppliers, lots }) {
+function EntryForm({ register, session, suppliers, lots, limits, control }) {
   const [values, setValues] = useState(() => initialValues(register));
   const [note, setNote] = useState("");
     const [error, setError] = useState("");
   const [savedAt, setSavedAt] = useState(null);
 
-  const reasons = register.check(values);
+  const reasons = register.check(values, limits);
   const missing = missingRequired(register, values);
   const needsNote = reasons.length > 0;
   const canSave = missing.length === 0 && (!needsNote || note.trim().length > 0);
@@ -86,7 +87,7 @@ function EntryForm({ register, session, suppliers, lots }) {
     if (!canSave) return;
     const entry = recordRegisterEntry({
       registerType: register.id, values, reasons, correctiveNote: note,
-      userId: session.user.uid, userName: session.name,
+      userId: session.user.uid, userName: session.name, controlId: control?.id || null,
     });
     const writes = [entry.saved];
     // Merce accettata (anche con riserva) → nuovo lotto in magazzino, da
@@ -212,9 +213,34 @@ function EntryRow({ register, entry, suppliers, session }) {
   );
 }
 
-export default function RegisterView({ registerId, onBack }) {
+// Istruzioni del manuale per il controllo da cui si arriva (dashboard →
+// riga del calendario): cosa fare, limite critico del CCP, riferimento.
+function ControlBanner({ control, ccp }) {
+  if (!control) return null;
+  return (
+    <div className="hc-card" role="note" aria-label="Istruzioni del manuale" style={{ padding: SPACE.md, marginBottom: SPACE.lg, borderLeft: "4px solid var(--accent)" }}>
+      <div style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 700, fontSize: TYPE.body, marginBottom: 4 }}>
+        <BookText size={15} color="var(--accent)" /> {control.title}
+      </div>
+      {control.instructions && <div style={{ fontSize: TYPE.body, lineHeight: 1.5 }}>{control.instructions}</div>}
+      {ccp && (
+        <div style={{ fontSize: TYPE.small, marginTop: 6 }}>
+          <strong>{ccp.code || "CCP"} · {ccp.step}</strong> — limite critico: {ccp.criticalLimit}
+          {ccp.correctiveAction && <> · azione correttiva: {ccp.correctiveAction}</>}
+        </div>
+      )}
+      {control.manualRef && <div style={{ fontSize: TYPE.tiny, color: "var(--ink-soft)", marginTop: 4 }}>Manuale {control.manualRef}</div>}
+    </div>
+  );
+}
+
+export default function RegisterView({ registerId, controlId = null, planDoc = null, onBack }) {
   const session = useStaffSession();
-  const register = registerById(registerId);
+  const customDefs = planCustomRegisters(planDoc);
+  const register = useMemo(() => registerById(registerId, customDefs), [registerId, customDefs]);
+  const limits = planLimits(planDoc);
+  const control = planDoc?.plan?.controls?.find((c) => c.id === controlId) || null;
+  const ccp = control?.ccpId ? planDoc?.plan?.ccp?.find((c) => c.id === control.ccpId) : null;
   const [entries, setEntries] = useState([]);
   const [suppliers, setSuppliers] = useState([]);
   const [lots, setLots] = useState([]);
@@ -223,7 +249,8 @@ export default function RegisterView({ registerId, onBack }) {
   useEffect(() => {
     if (!register) return undefined;
     return subscribeRecentEntries(register.id, setEntries, (err) => console.error("[registro] Errore lettura:", err));
-  }, [register]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [register?.id]);
   useEffect(() => subscribeSuppliers(setSuppliers, (err) => console.error("[registro] Errore fornitori:", err)), []);
   useEffect(() => subscribeLots(setLots, (err) => console.error("[registro] Errore lotti:", err)), []);
 
@@ -232,6 +259,7 @@ export default function RegisterView({ registerId, onBack }) {
     return entries;
   }, [entries, filter]);
 
+  if (!register && planDoc === undefined) return null; // registro del manuale: piano ancora in lettura
   if (!register) return <EmptyState title="Registro non trovato" />;
   if (session.status !== "ready") return null;
   const Icon = registerIcon(register.icon);
@@ -248,7 +276,8 @@ export default function RegisterView({ registerId, onBack }) {
             Nessun fornitore in anagrafica: chiedi all'amministratore di aggiungerlo in Anagrafica → Fornitori.
           </div>
         )}
-        <EntryForm register={register} session={session} suppliers={suppliers} lots={lots} />
+        <ControlBanner control={control} ccp={ccp} />
+        <EntryForm register={register} session={session} suppliers={suppliers} lots={lots} limits={limits} control={control} />
 
         <SectionTitle right={
           <div style={{ display: "flex", gap: 6 }}>

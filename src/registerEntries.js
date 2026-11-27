@@ -59,7 +59,9 @@ export async function fetchEntriesInRange({ from, to, registerTypes }) {
 // risolve solo quando il server conferma, cosa che in una cucina senza
 // rete può non succedere per ore. Il chiamante svuota subito il modulo e
 // usa `saved` solo per segnalare un eventuale errore.
-export function recordRegisterEntry({ registerType, values, reasons, correctiveNote, userId, userName, lotId = null }) {
+// `controlId`: il controllo del piano HACCP da cui è partita la
+// registrazione (schedule.js lo usa per segnarlo "Fatto").
+export function recordRegisterEntry({ registerType, values, reasons, correctiveNote, userId, userName, lotId = null, controlId = null }) {
   const nonConforming = reasons.length > 0;
   const ref = doc(registerEntriesRef());
   const saved = setDoc(ref, {
@@ -69,6 +71,7 @@ export function recordRegisterEntry({ registerType, values, reasons, correctiveN
     reasons,
     correctiveNote: nonConforming ? correctiveNote.trim() : null,
     lotId,
+    controlId,
     source: "manual",
     userId,
     userName,

@@ -1,10 +1,13 @@
 # HACCP Control
 
 Registro di autocontrollo HACCP digitale per la ristorazione, da tablet e
-smartphone. Sostituisce i registri cartacei (temperature, pulizie,
-cotture, abbattimento, accettazione merce, non conformità…), gestisce
-lotti, scadenze, ricette, produzioni ed etichette, e genera in un tap il
-PDF da mostrare durante un controllo ASL/NAS.
+smartphone. **Si configura dal manuale HACCP del locale**: un agente
+traduce il PDF del manuale in un piano JSON, e l'app ne ricava
+anagrafiche, limiti critici e il calendario dei controlli della dashboard
+"Oggi". Sostituisce i registri cartacei (temperature, pulizie, cotture,
+abbattimento, accettazione merce, non conformità…), gestisce lotti,
+scadenze, ricette, produzioni ed etichette, e genera in un tap il PDF da
+mostrare durante un controllo ASL/NAS.
 
 Fa parte dell'ecosistema di applicazioni sviluppato per **Masseria della
 Piana** (agriturismo a Candidoni, RC), insieme al
@@ -23,6 +26,7 @@ linguaggio visivo, ma deploy e progetto Firebase separati (vedi
 ## Indice
 
 - [Funzionalità in sintesi](#funzionalità-in-sintesi)
+- [Dal manuale HACCP all'app](#dal-manuale-haccp-allapp)
 - [Funzionalità nel dettaglio](#funzionalità-nel-dettaglio)
 - [Ruoli e permessi](#ruoli-e-permessi)
 - [Piani Base / Pro e moduli attivi](#piani-base--pro-e-moduli-attivi)
@@ -42,6 +46,8 @@ linguaggio visivo, ma deploy e progetto Firebase separati (vedi
 
 | Area | Cosa fa | Piano |
 |---|---|---|
+| **Piano HACCP da manuale** | Importa il JSON generato dal manuale: anagrafiche, limiti critici, CCP, calendario dei controlli, registri aggiuntivi, documenti con scadenza | tutti |
+| **Dashboard "Oggi"** | Controlli del giorno per momento (apertura, servizio, chiusura), settimana e mese; indicatori; avvisi; scadenze; attività recente | tutti |
 | **Temperature frigo e congelatori** | Check per fascia oraria (apertura / metà giornata / chiusura), range di tolleranza per apparecchio, nota correttiva obbligatoria fuori range | Base |
 | **Pulizia e sanificazione** | Checklist per zona con prodotto, tempo di posa e DPI; un tap per segnare "Fatto" | Base |
 | **Cotture** | Temperatura al cuore, durata, lotto; non conforme sotto i 75 °C | Base |
@@ -65,24 +71,100 @@ linguaggio visivo, ma deploy e progetto Firebase separati (vedi
 
 ---
 
+## Dal manuale HACCP all'app
+
+Ogni locale ha un **manuale di autocontrollo** che dice cosa controllare,
+quando, con quali limiti. Invece di configurare l'app a mano:
+
+```
+manuale.pdf ──► agente (prompt + schema) ──► piano.json ──► Anagrafica → Piano HACCP → Importa
+```
+
+- **Schema** del piano: [`docs/piano-haccp.schema.json`](docs/piano-haccp.schema.json) (JSON Schema 2020-12).
+- **Prompt pronto per l'agente** e regole di traduzione: [`docs/piano-haccp.md`](docs/piano-haccp.md).
+- **Esempio completo** (Masseria della Piana): [`docs/esempio-piano-haccp.json`](docs/esempio-piano-haccp.json),
+  caricabile anche dall'app con "Usa il piano di esempio".
+
+Cosa contiene il piano e cosa ne fa l'app:
+
+| Sezione | Effetto |
+|---|---|
+| `establishment` | intestazione della dashboard e del Piano HACCP (nome, revisione del manuale, responsabile) |
+| `zones`, `equipment`, `cleaningTasks`, `suppliers` | create o aggiornate in Anagrafica, abbinate a quelle esistenti per id del piano o per nome: **reimportare una revisione aggiorna, non duplica** |
+| `limits` | sostituiscono i limiti predefiniti (cottura al cuore, abbattimento, decongelamento, olio, preavviso scadenze) in tutte le regole di conformità |
+| `ccp` | tabella dei punti critici; limite e azione correttiva compaiono sopra il modulo quando si esegue un controllo collegato |
+| `customRegisters` | registri che l'app non ha (es. lavastoviglie, acqua potabile) con campi e regole di non conformità dichiarative (`min`/`max`, `mustBe`, opzioni non conformi); compaiono in navigazione e nei PDF |
+| `controls` | **il calendario della dashboard**: registro, frequenza (giornaliera con momenti e giorni di apertura, settimanale, mensile, annuale, al bisogno), apparecchi o mansione, CCP, responsabile, istruzioni e riferimento al manuale |
+| `documents` | adempimenti con scadenza (attestati, contratti, analisi) nelle scadenze della dashboard |
+
+L'importazione avviene in tre passi e **non scrive nulla prima della
+conferma**:
+1. scelta del file;
+2. validazione, con errori in italiano e il percorso del campo (es.
+   `controls[3].cleaningTaskId: mansione "pavimenti" inesistente`, da
+   ripassare all'agente), oppure riepilogo di cosa verrà creato,
+   aggiornato, attivato e nascosto;
+3. "Importa piano", in un'unica scrittura atomica.
+
+"Rimuovi piano" fa tornare ai controlli di base e lascia intatte
+anagrafiche e registrazioni. La sezione **Piano HACCP** (per tutto il
+personale, utile da mostrare a un ispettore) presenta il piano in uso:
+dati del manuale, CCP, calendario dei controlli, limiti critici con la
+fonte (manuale o predefinito), registri aggiuntivi, documenti e scadenze.
+
+---
+
 ## Funzionalità nel dettaglio
 
-### Dashboard
+### Dashboard "Oggi"
 
-La schermata iniziale saluta l'operatore e mostra la data. Le sezioni sono
-raggruppate come su un registro cartaceo: **Controlli quotidiani**,
-**Merci e tracciabilità**, **Gestione e prevenzione**, **Amministrazione**.
-In cima compaiono gli **avvisi**, ognuno toccabile per andare dritto al
-punto:
+Progettata secondo i principi dei cruscotti operativi: prima ciò che
+richiede un'azione, poi la sintesi, poi il dettaglio.
 
-- lotti **scaduti** ancora in magazzino (rosso);
-- lotti **in scadenza** nei prossimi 3 giorni (arancio);
-- **non conformità aperte** (arancio).
+1. **Avvisi** toccabili: lotti scaduti (rosso), lotti in scadenza e non
+   conformità aperte (arancio).
+2. **Indicatori**:
+   - controlli di oggi fatti sul totale, con barra di avanzamento;
+   - conformità degli ultimi 7 giorni (registrazioni conformi sul totale);
+   - non conformità aperte;
+   - lotti da controllare.
+3. **Da fare**: il calendario del piano diviso in *Apertura*, *Durante il
+   servizio*, *Chiusura*, *In giornata*, *Questa settimana* e *Questo
+   mese*, con il conteggio per gruppo. Ogni riga mostra:
+   - il controllo e cosa riguarda (es. "4 apparecchi");
+   - il giorno consigliato e il responsabile, se è l'amministratore;
+   - chi l'ha fatto e a che ora;
+   - lo stato scritto: **Da fare**, **Fatto** oppure "2 di 4" per le
+     temperature parziali.
 
-Ogni avviso ha sempre un testo ("2 lotti in scadenza nei prossimi
-giorni"): il colore da solo non porta mai un'informazione. Ogni schermata
-ha il suo URL (`?sezione=…&registro=…`), quindi si può salvare nei
-preferiti del tablet e il tasto Indietro del browser funziona.
+   Un tocco apre il registro giusto, già collegato al controllo: la
+   temperatura con la fascia oraria preimpostata, il registro con le
+   istruzioni del manuale.
+4. **Quando serve**: i controlli legati a un evento (cotture,
+   abbattimento, merce in arrivo…) come azioni rapide.
+5. **Scadenze** entro 30 giorni: lotti, prossime manutenzioni, attestati
+   di formazione, documenti del piano.
+6. **Attività recente**: le ultime registrazioni di tutti i registri, con
+   le non conformità evidenziate.
+
+Senza un piano importato, la dashboard usa i **controlli di base**:
+temperature in apertura e chiusura, il piano di pulizia con le sue
+frequenze, cotture, abbattimento e merce come azioni rapide.
+
+Linguaggio volutamente **neutro**: un controllo è "Da fare" o "Fatto",
+mai "in ritardo" o "saltato". L'app aiuta a non dimenticare, non
+sorveglia, e un test lo verifica.
+
+**Layout responsive**:
+- **da 1024px**: barra laterale con tutte le sezioni raggruppate e
+  contenuto su due colonne (calendario a sinistra; azioni, scadenze e
+  attività a destra);
+- **su telefono**: una colonna, con la navigazione completa in fondo.
+
+Viene resa una sola navigazione alla volta. Righe e pulsanti misurano
+almeno 48px, e non c'è scorrimento laterale a 393px. Ogni schermata ha il
+suo URL (`?sezione=…&registro=…&controllo=…`), quindi il tasto Indietro
+funziona e si possono salvare preferiti sul tablet.
 
 ### Registro temperature
 
@@ -340,6 +422,11 @@ Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
 | `lots` | `origin` (`ingresso` / `produzione`), `code`, `product`, `supplierId`, `recipeId`, `expiry` (`AAAA-MM-GG`), `quantity`, `status` (`disponibile` / `esaurito` / `smaltito`), `ingredientLotIds[]`, `ingredients[]`, `allergens[]`, `storage`, `registerEntryId`, `userName`, `createdAt` |
 | `recipes` | `name`, `ingredients[]`, `allergens[]`, `shelfLifeDays`, `storage` |
 | `settings/modules` | `{ <registroId>: boolean }` |
+| `settings/plan` | `plan` (il JSON importato), `maps` (id del piano → id dei documenti per zone, apparecchi, mansioni, fornitori), `importedAt`, `importedBy`, `fileName` |
+
+Zone, apparecchi, mansioni e fornitori creati dal piano portano `planId`.
+Le voci dei registri compilate da un controllo del calendario portano
+`controlId`.
 
 Le regole sono in `firestore.rules`; gli indici compositi (report filtrati
 per zona o apparecchio, storico per registro) in `firestore.indexes.json`.
@@ -348,7 +435,11 @@ per zona o apparecchio, storico per registro) in `firestore.indexes.json`.
 
 ```
 src/
-  App.jsx                 # login/ruoli, dashboard con avvisi, routing via URL
+  App.jsx                 # login/ruoli, navigazione, routing via URL
+  Dashboard.jsx           # dashboard "Oggi": avvisi, indicatori, calendario, scadenze, attività
+  plan.js                 # piano HACCP: validazione, anteprima, importazione, lettura
+  schedule.js             # calendario dei controlli e stato Da fare/Fatto (funzioni pure)
+  PlanView.jsx            # piano HACCP in lettura (CCP, controlli, limiti, documenti)
   shared.jsx              # tema (token, STATUS), componenti UI, formattazione
   staff-shared.jsx        # sessione, login, ruoli
   TemperatureCheck.jsx    # registro temperature
@@ -411,11 +502,13 @@ Per collegarsi a un progetto Firebase reale: copia `.env.example` in
 
 ## Test
 
-24 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
+28 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
 progetto reale:
 
 | Spec | Copre |
 |---|---|
+| `dashboard` | controlli di base, indicatori, gruppi per momento, nessun linguaggio punitivo, scadenze, azioni rapide, navigazione; telefono senza scorrimento laterale e righe ≥ 48px |
+| `piano-haccp` (progetto Playwright separato, gira da solo dopo gli altri) | file non valido → errori e nulla importato; importazione → anagrafiche create → intestazione e calendario in dashboard → controllo del manuale con istruzioni e CCP → regola di non conformità del registro personalizzato → "Fatto" → limiti del manuale applicati → Piano HACCP consultabile → rimozione |
 | `auth-login` | login, errori, account senza ruolo |
 | `admin-anagrafica` | zona + apparecchio |
 | `temperature-check` | lettura in range, fuori range con nota obbligatoria |
@@ -429,6 +522,15 @@ progetto reale:
 Regole di contract testing del repo: [CLAUDE.md](./CLAUDE.md).
 
 ---
+
+## Prossimi passi
+
+Magazzino digitale (carichi, giacenze per lotto, inventario), assistente
+in linguaggio naturale ("ho preparato una cacio e pepe con il pecorino del
+lotto…" → scheda di produzione e tracciabilità compilate) e food cost
+automatico dalle dosi delle ricette: vedi il documento di lavoro
+[`docs/brainstorming-magazzino-assistente.md`](docs/brainstorming-magazzino-assistente.md)
+e [ROADMAP.md](./ROADMAP.md).
 
 ## Ecosistema e infrastruttura
 

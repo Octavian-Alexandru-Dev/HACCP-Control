@@ -52,3 +52,4 @@ export const deleteTestRegisterEntriesByField = (field, value) => deleteWhere("r
 export const deleteTestLotsByProduct = (product) => deleteWhere("lots", "product", product);
 export const deleteTestSupplierByName = (name) => deleteWhere("suppliers", "name", name);
 export const deleteTestRecipeByName = (name) => deleteWhere("recipes", "name", name);
+export const deleteTestRegisterEntriesByType = (type) => deleteWhere("registerEntries", "registerType", type);
