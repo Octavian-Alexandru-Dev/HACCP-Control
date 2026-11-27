@@ -25,3 +25,10 @@ export async function fetchSignatures(userIds) {
   }));
   return Object.fromEntries(entries);
 }
+
+// Preferenze personali della navigazione (ordine e voci nascoste, vedi
+// Navigation.jsx): ognuno sistema la propria barra laterale senza toccare
+// quella degli altri. `null` = torna all'ordine predefinito.
+export async function updateNavPrefs(uid, navPrefs) {
+  return updateDoc(staffDocRef(uid), { navPrefs });
+}

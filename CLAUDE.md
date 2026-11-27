@@ -75,6 +75,10 @@ Note:
   4174, senza `VITE_DEMO_MODE`): copre il service worker e l'assenza dei
   dati demo in produzione. Se un dev server è già acceso sulla 5173 con
   un'altra configurazione, Playwright lo riusa: spegnilo prima.
+- La barra laterale è presente su ogni schermata (AppLayout): nei test,
+  per le voci di navigazione usa `getByRole("navigation", { name:
+  "Sezioni" })` e nomi esatti, altrimenti un pulsante della pagina con
+  testo simile (es. "Non conformi" / "Non conformità") diventa ambiguo.
 - `demo-data.spec.js` è seriale: la pulizia rimuove TUTTI i dati demo.
 - Le query per data usano `recordedAt` (ora di rilevazione, valida
   offline); `createdAt` (serverTimestamp) è solo la prova di ricezione.

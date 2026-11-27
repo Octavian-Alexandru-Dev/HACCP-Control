@@ -69,3 +69,16 @@ export async function writeLateTemperatureLog({ equipmentId, zoneId, value, minu
   });
   return () => deleteDoc(ref);
 }
+
+// Riporta all'ordine predefinito la barra laterale di un utente (navPrefs
+// nel suo staff/{uid}), cercato per nome. Usato da home-nav.spec.js.
+export async function resetNavPrefsByName(name) {
+  const { updateDoc } = await import("firebase/firestore");
+  try {
+    await ensureSignedIn();
+    const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+    await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { navPrefs: null })));
+  } catch (err) {
+    console.error("[test cleanup] Reset navPrefs fallito:", err.message || err);
+  }
+}

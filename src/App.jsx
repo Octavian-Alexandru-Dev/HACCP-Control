@@ -17,7 +17,8 @@ import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
   ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, Sparkles, ChefHat, Boxes, BookOpen, BookMarked, BookText,
 } from "lucide-react";
-import { useUrlState, FALLBACK_STYLE } from "./shared";
+import { useUrlState, FALLBACK_STYLE, useWide } from "./shared";
+import { AppLayout } from "./Navigation";
 import {
   useStaffSession, StaffLoginScreen, StaffMessageScreen, StaffLoadingScreen, staffLogout,
 } from "./staff-shared";
@@ -58,6 +59,7 @@ function AppShell() {
   const canAdmin = ready && session.role === "admin";
   const canOperate = ready && (session.role === "operatore" || session.role === "admin");
   const planDoc = usePlanDoc(ready);
+  const wide = useWide();
   const customDefs = planCustomRegisters(planDoc);
 
   useEffect(() => (ready ? subscribeModules(setModules, (err) => console.error("[app] Errore moduli:", err)) : undefined), [ready]);
@@ -133,9 +135,13 @@ function AppShell() {
   const onBack = () => go(null);
   const dashboard = <Dashboard session={session} groups={groups} modules={modules} planDoc={planDoc} canAdmin={canAdmin} go={go} />;
 
+  // Voce attiva nella barra laterale.
+  const activeKey = !area ? "home" : area === "registro" ? `registro:${registerId}` : area;
+
   return (
     <Suspense fallback={<StaffLoadingScreen />}>
       <SyncBanner />
+      <AppLayout wide={wide} groups={groups} activeKey={activeKey} session={session} onChoose={(opt) => go(opt.area, { registro: opt.registro })}>
       {(() => {
         switch (area) {
           case "temperature": return canOperate ? <TemperatureCheck key={moment || "-"} initialSlot={moment ? MOMENT_TO_SLOT[moment] : null} onBack={onBack} /> : dashboard;
@@ -153,6 +159,7 @@ function AppShell() {
           default: return dashboard;
         }
       })()}
+      </AppLayout>
     </Suspense>
   );
 }

@@ -116,9 +116,36 @@ fonte (manuale o predefinito), registri aggiuntivi, documenti e scadenze.
 
 ## Funzionalità nel dettaglio
 
-### Dashboard "Oggi"
+### Home e navigazione
 
-Progettata secondo i principi dei cruscotti operativi: prima ciò che
+- **Home** è la schermata iniziale e la prima voce della barra laterale.
+  Contiene il cruscotto "Oggi" descritto sotto e la sezione **Situazione
+  per area**: un mini-cruscotto per ogni area, ognuno con "Apri".
+  - **Temperature**: letture di oggi, fuori range negli ultimi 7 giorni,
+    ultima lettura di oggi per ogni apparecchio (valore, ora, "Nessuna
+    lettura oggi");
+  - **Pulizia e sanificazione**: eseguite oggi, mansioni nel piano;
+  - **Registri**: per ogni registro attivo l'ultima registrazione, quante
+    negli ultimi 7 giorni e le non conformi;
+  - **Magazzino lotti**: disponibili, in scadenza, scaduti;
+  - **Produzioni**: oggi e negli ultimi 7 giorni, ultimi lotti prodotti;
+  - **Non conformità** aperte;
+  - **Piano HACCP**: manuale in uso, controlli, CCP, documenti in
+    scadenza.
+- **Barra laterale fissa** su tablet e computer (da 1024px): resta
+  visibile in ogni sezione, con la voce attiva evidenziata
+  (`aria-current`). Su telefono la navigazione completa è in fondo alla
+  Home e ogni sezione ha la freccia indietro.
+- **Personalizza menù**: ognuno può nascondere o mostrare le voci e
+  cambiarne l'ordine dentro ogni gruppo (pulsanti su/giù da 40px, niente
+  trascinamento: funziona anche al tocco). Le preferenze sono salvate
+  sull'utente (`staff/{uid}.navPrefs`), restano dopo un ricaricamento e
+  non cambiano la barra degli altri. "Ripristina" torna all'ordine
+  predefinito. Una voce nascosta resta raggiungibile da Home e via URL.
+
+### Cruscotto "Oggi" (in Home)
+
+Progettato secondo i principi dei cruscotti operativi: prima ciò che
 richiede un'azione, poi la sintesi, poi il dettaglio.
 
 1. **Avvisi** toccabili: lotti scaduti (rosso), lotti in scadenza e non
@@ -542,12 +569,13 @@ Per collegarsi a un progetto Firebase reale: copia `.env.example` in
 
 ## Test
 
-33 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
+36 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
 progetto reale. Ogni funzionalità e ogni correzione arriva con il suo test
 di contratto:
 
 | Spec | Copre |
 |---|---|
+| `home-nav` | Home con la situazione per area (lettura appena fatta, lotti in scadenza, registri); barra laterale fissa con voce attiva; "Apri" di un'area; personalizzazione del menù (nascondi, sposta, persistenza dopo ricaricamento, ripristina); Home su telefono |
 | `dashboard` | controlli di base, indicatori, gruppi per momento, nessun linguaggio punitivo, scadenze, azioni rapide, navigazione; telefono senza scorrimento laterale e righe ≥ 48px |
 | `piano-haccp` (progetto Playwright separato, gira da solo dopo gli altri) | file non valido → errori e nulla importato; importazione → anagrafiche create → intestazione e calendario in dashboard → controllo del manuale con istruzioni e CCP → regola di non conformità del registro personalizzato → "Fatto" → limiti del manuale applicati → Piano HACCP consultabile → rimozione |
 | `auth-login` | login, errori, account senza ruolo |

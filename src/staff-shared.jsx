@@ -40,6 +40,8 @@ export function useStaffSession() {
     role: staffDoc.role,
     name: staffDoc.name || fbUser.email,
     signatureUrl: staffDoc.signatureUrl || null,
+    // Preferenze personali della barra laterale (Navigation.jsx).
+    navPrefs: staffDoc.navPrefs || null,
   };
 }
 

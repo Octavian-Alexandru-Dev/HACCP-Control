@@ -59,8 +59,8 @@ test.describe("Amministrazione: fornitori, ricette, moduli, backup, report", () 
     try {
       await toggle.uncheck();
       await page.getByRole("button", { name: "Torna indietro" }).click();
-      await expect(page.getByRole("button", { name: "Cotture", exact: true })).toBeVisible();
-      await expect(page.getByRole("button", { name: "Rifiuti e scarti" })).toHaveCount(0);
+      await expect(page.getByRole("navigation", { name: "Sezioni" }).getByRole("button", { name: "Cotture", exact: true })).toBeVisible();
+      await expect(page.getByRole("navigation", { name: "Sezioni" }).getByRole("button", { name: "Rifiuti e scarti" })).toHaveCount(0);
     } finally {
       await page.goto("/?sezione=anagrafica");
       // Prima lo stato salvato (spento), poi la riattivazione.
@@ -69,7 +69,7 @@ test.describe("Amministrazione: fornitori, ricette, moduli, backup, report", () 
       await again.check();
     }
     await page.getByRole("button", { name: "Torna indietro" }).click();
-    await expect(page.getByRole("button", { name: "Rifiuti e scarti" })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("navigation", { name: "Sezioni" }).getByRole("button", { name: "Rifiuti e scarti" })).toBeVisible({ timeout: 10_000 });
   });
 
   test("backup: scarica un JSON con tutte le collection", async ({ page }) => {

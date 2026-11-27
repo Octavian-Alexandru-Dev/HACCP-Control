@@ -53,7 +53,7 @@ test.describe("Registri a modulo", () => {
     await expect(entry).toContainText("Ricotto fino a 80 °C");
 
     // Il filtro "Non conformi" la mostra; il valore reale (62) resta registrato.
-    await page.getByRole("button", { name: "Non conformi" }).click();
+    await page.getByRole("button", { name: "Non conformi", exact: true }).click();
     await expect(entry).toContainText("62");
   });
 

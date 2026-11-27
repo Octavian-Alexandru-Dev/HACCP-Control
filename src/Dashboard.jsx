@@ -18,9 +18,11 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Thermometer, SprayCan, ChevronRight, LogOut, CheckCircle2, Circle, CircleDot, AlertTriangle, CalendarClock,
-  ClipboardCheck, Activity, Gauge, Boxes, BookText, Upload,
+  ClipboardCheck, Activity, Gauge, Boxes, BookText, Upload, ChefHat, LayoutGrid,
 } from "lucide-react";
 import { Logo, StatusPill, STATUS, TYPE, SPACE, useWide, formatTime, toDate, formatDate, measuredAt } from "./shared";
+import { NavList } from "./Navigation";
+import { subscribeZones } from "./zones";
 import { staffLogout } from "./staff-shared";
 import { registerIcon } from "./icons";
 import { allRegisters, displayValue } from "./registers";
@@ -43,6 +45,7 @@ function since(daysBack, extra) {
 }
 
 function useDashboardData() {
+  const [zones, setZones] = useState([]);
   const [equipment, setEquipment] = useState([]);
   const [cleaningTasks, setCleaningTasks] = useState([]);
   const [tempLogs, setTempLogs] = useState([]);
@@ -55,6 +58,7 @@ function useDashboardData() {
   const log = (what) => (err) => console.error(`[dashboard] Errore ${what}:`, err);
   const windowStart = useMemo(() => since(6, startOfMonth(new Date())), []);
 
+  useEffect(() => subscribeZones(setZones, log("zone")), []);
   useEffect(() => subscribeEquipment(setEquipment, log("apparecchi")), []);
   useEffect(() => subscribeCleaningTasks(setCleaningTasks, log("pulizie")), []);
   useEffect(() => subscribeTodayLogs(since(6), setTempLogs, log("temperature")), []);
@@ -64,7 +68,7 @@ function useDashboardData() {
   useEffect(() => subscribeOpenNonConformities(setOpenNc, log("non conformità")), []);
   useEffect(() => subscribeRecentEntries("manutenzione", setMaintenance, log("manutenzioni"), 100), []);
   useEffect(() => subscribeRecentEntries("formazione", setTraining, log("formazione"), 100), []);
-  return { equipment, cleaningTasks, tempLogs, cleaningLogs, entries, lots, openNc, maintenance, training };
+  return { zones, equipment, cleaningTasks, tempLogs, cleaningLogs, entries, lots, openNc, maintenance, training };
 }
 
 /* ------------------------------ pezzi UI ------------------------------ */
@@ -214,35 +218,141 @@ function recentActivity({ tempLogs, cleaningLogs, entries, equipment, customDefs
   return items.sort((a, b) => (toDate(b.at) || new Date()) - (toDate(a.at) || new Date())).slice(0, 8);
 }
 
-/* ------------------------------ navigazione ------------------------------ */
+/* ------------------------------ situazione per area ------------------------------ */
 
-function NavList({ groups, onChoose, compact }) {
+const isToday = (v) => { const d = toDate(v); return d && d.toDateString() === new Date().toDateString(); };
+const daysAgo = (n) => { const d = new Date(); d.setHours(0, 0, 0, 0); d.setDate(d.getDate() - n); return d; };
+
+function AreaCard({ title, icon: Icon, onOpen, children, testId }) {
   return (
-    <nav aria-label="Sezioni">
-      {groups.map((g) => g.items.length > 0 && (
-        <div key={g.id} style={{ marginBottom: SPACE.lg }}>
-          <div style={{ fontSize: TYPE.tiny, letterSpacing: 0.8, textTransform: "uppercase", color: "var(--ink-soft)", fontWeight: 600, padding: "0 10px", marginBottom: 4 }}>
-            {g.label}
-          </div>
-          {g.items.map((opt) => (
-            <button
-              key={opt.key}
-              type="button"
-              onClick={() => onChoose(opt)}
-              className="hc-row hc-btn"
-              style={{
-                width: "100%", display: "flex", alignItems: "center", gap: SPACE.md, minHeight: compact ? 44 : 48, padding: "0 10px",
-                border: "none", borderRadius: 10, background: "none", color: "var(--ink)", cursor: "pointer", textAlign: "left", fontSize: TYPE.body,
-              }}
-            >
-              <opt.icon size={18} color="var(--ink-soft)" style={{ flexShrink: 0 }} />
-              <span style={{ flex: 1 }}>{opt.label}</span>
-              {!compact && <ChevronRight size={15} color="var(--ink-soft)" />}
-            </button>
-          ))}
+    <section className="hc-card" style={{ padding: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.sm }} data-testid={testId} aria-label={title}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.sm }}>
+        <h3 style={{ margin: 0, fontSize: TYPE.body, fontWeight: 700, display: "flex", alignItems: "center", gap: SPACE.sm }}>
+          <Icon size={16} color="var(--accent)" /> {title}
+        </h3>
+        <button type="button" onClick={onOpen} className="hc-btn" aria-label={`Apri ${title}`} style={{
+          minHeight: 36, padding: "0 10px", borderRadius: 8, border: "1px solid var(--line)", background: "var(--card)", color: "var(--ink)",
+          cursor: "pointer", fontSize: TYPE.small, display: "inline-flex", alignItems: "center", gap: 4,
+        }}>Apri <ChevronRight size={14} /></button>
+      </div>
+      {children}
+    </section>
+  );
+}
+
+function MiniRow({ label, sub, pill }) {
+  return (
+    <div style={{ display: "flex", alignItems: "center", gap: SPACE.sm, padding: "5px 0", borderBottom: "1px solid var(--line)", fontSize: TYPE.small }}>
+      <span style={{ flex: 1, minWidth: 0 }}>
+        <span style={{ display: "block", fontWeight: 600, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+        {sub && <span style={{ display: "block", color: "var(--ink-soft)" }}>{sub}</span>}
+      </span>
+      {pill}
+    </div>
+  );
+}
+
+function Stat({ value, label, tone }) {
+  return (
+    <div style={{ flex: "1 1 0", minWidth: 0 }}>
+      <div style={{ fontSize: 20, fontWeight: 700, color: tone || "var(--ink)" }}>{value}</div>
+      <div style={{ fontSize: TYPE.tiny, color: "var(--ink-soft)" }}>{label}</div>
+    </div>
+  );
+}
+
+function AreaOverview({ data, modules, planDoc, customDefs, limits, go }) {
+  const zoneName = (id) => data.zones.find((z) => z.id === id)?.name || "";
+  const equipment = data.equipment.filter((e) => e.active !== false);
+  const todayTemps = data.tempLogs.filter((l) => isToday(measuredAt(l)));
+  const weekOut = data.tempLogs.filter((l) => l.outOfRange).length;
+  const todayClean = data.cleaningLogs.filter((l) => isToday(measuredAt(l)));
+  const weekStart = daysAgo(6);
+  const recentEntries = data.entries.filter((e) => (toDate(measuredAt(e)) || new Date()) >= weekStart);
+  const registers = allRegisters(customDefs).filter((r) => r.custom || modules?.[r.id] !== false);
+  const productions = data.entries.filter((e) => e.registerType === "produzione");
+  const available = data.lots.filter((l) => l.status === "disponibile");
+  const expired = available.filter((l) => expiryState(l, new Date(), limits.expiryWarningDays) === "scaduto");
+  const expiring = available.filter((l) => expiryState(l, new Date(), limits.expiryWarningDays) === "in-scadenza");
+  const plan = planDoc?.plan;
+  const docsSoon = (plan?.documents || []).filter((d) => { const n = daysToExpiry(d.expiry); return n !== null && n <= 60; });
+
+  return (
+    <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(300px, 1fr))", gap: SPACE.lg }}>
+      <AreaCard title="Temperature" icon={Thermometer} onOpen={() => go("temperature")} testId="area-temperature">
+        <div style={{ display: "flex", gap: SPACE.md }}>
+          <Stat value={todayTemps.length} label="letture oggi" />
+          <Stat value={weekOut} label="fuori range (7 giorni)" tone={weekOut ? STATUS.danger : undefined} />
         </div>
-      ))}
-    </nav>
+        {equipment.length === 0 ? <span style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>Nessun apparecchio configurato.</span>
+          : equipment.map((e) => {
+            const last = todayTemps.find((l) => l.equipmentId === e.id);
+            const pill = !last ? <StatusPill color={STATUS.idle}>Nessuna lettura oggi</StatusPill>
+              : last.outOfRange ? <StatusPill color={STATUS.danger}>{`${String(last.value).replace(".", ",")} °C · fuori range`}</StatusPill>
+              : <StatusPill color={STATUS.ok}>{`${String(last.value).replace(".", ",")} °C`}</StatusPill>;
+            return <MiniRow key={e.id} label={e.name} sub={`${zoneName(e.zoneId)} · ${e.tMin}° / ${e.tMax}°C${last ? ` · ${formatTime(measuredAt(last))}` : ""}`} pill={pill} />;
+          })}
+      </AreaCard>
+
+      <AreaCard title="Pulizia e sanificazione" icon={SprayCan} onOpen={() => go("pulizie")} testId="area-pulizie">
+        <div style={{ display: "flex", gap: SPACE.md }}>
+          <Stat value={todayClean.length} label="eseguite oggi" />
+          <Stat value={data.cleaningTasks.filter((t) => t.active !== false).length} label="mansioni nel piano" />
+        </div>
+        {todayClean.slice(0, 4).map((l) => <MiniRow key={l.id} label={l.taskName} sub={`${formatTime(measuredAt(l))} · ${l.userName}`} />)}
+      </AreaCard>
+
+      <AreaCard title="Registri" icon={ClipboardCheck} onOpen={() => go("registro", { registro: registers[0]?.id })} testId="area-registri">
+        {registers.map((r) => {
+          const mine = data.entries.filter((e) => e.registerType === r.id);
+          const week = recentEntries.filter((e) => e.registerType === r.id);
+          const bad = week.filter((e) => e.nonConforming).length;
+          return (
+            <button key={r.id} type="button" onClick={() => go("registro", { registro: r.id })} className="hc-row hc-btn" style={{ border: "none", background: "none", padding: 0, textAlign: "left", cursor: "pointer", color: "var(--ink)" }}>
+              <MiniRow label={r.label} sub={mine[0] ? `Ultima: ${formatDate(measuredAt(mine[0]))} · ${week.length} negli ultimi 7 giorni` : "Nessuna registrazione recente"}
+                pill={bad ? <StatusPill color={STATUS.danger}>{`${bad} non conform${bad === 1 ? "e" : "i"}`}</StatusPill> : null} />
+            </button>
+          );
+        })}
+      </AreaCard>
+
+      <AreaCard title="Magazzino lotti" icon={Boxes} onOpen={() => go("lotti")} testId="area-lotti">
+        <div style={{ display: "flex", gap: SPACE.md }}>
+          <Stat value={available.length} label="disponibili" />
+          <Stat value={expiring.length} label="in scadenza" tone={expiring.length ? STATUS.waiting : undefined} />
+          <Stat value={expired.length} label="scaduti" tone={expired.length ? STATUS.danger : undefined} />
+        </div>
+        {[...expired, ...expiring].slice(0, 3).map((l) => (
+          <MiniRow key={l.id} label={l.product} sub={`Lotto ${l.code} · scad. ${displayValue({ type: "date" }, l.expiry)}`} />
+        ))}
+      </AreaCard>
+
+      <AreaCard title="Produzioni" icon={ChefHat} onOpen={() => go("produzioni")} testId="area-produzioni">
+        <div style={{ display: "flex", gap: SPACE.md }}>
+          <Stat value={productions.filter((e) => isToday(measuredAt(e))).length} label="oggi" />
+          <Stat value={productions.filter((e) => (toDate(measuredAt(e)) || new Date()) >= weekStart).length} label="ultimi 7 giorni" />
+        </div>
+        {productions.slice(0, 3).map((e) => <MiniRow key={e.id} label={e.values?.product} sub={`Lotto ${e.values?.lot} · ${formatDate(measuredAt(e))}`} />)}
+      </AreaCard>
+
+      <AreaCard title="Non conformità" icon={AlertTriangle} onOpen={() => go("registro", { registro: "nonconformita" })} testId="area-nc">
+        <Stat value={data.openNc.length} label="aperte" tone={data.openNc.length ? STATUS.waiting : undefined} />
+        {data.openNc.slice(0, 3).map((e) => <MiniRow key={e.id} label={e.values?.area} sub={e.values?.description} />)}
+      </AreaCard>
+
+      <AreaCard title="Piano HACCP" icon={BookText} onOpen={() => go("piano")} testId="area-piano">
+        {plan ? (
+          <>
+            <MiniRow label={plan.establishment.name} sub={plan.establishment.manualVersion || "Manuale importato"} />
+            <div style={{ display: "flex", gap: SPACE.md }}>
+              <Stat value={plan.controls.length} label="controlli" />
+              <Stat value={(plan.ccp || []).length} label="CCP" />
+              <Stat value={docsSoon.length} label="documenti in scadenza" tone={docsSoon.length ? STATUS.waiting : undefined} />
+            </div>
+          </>
+        ) : <span style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>Nessun manuale importato: controlli di base attivi.</span>}
+      </AreaCard>
+    </div>
   );
 }
 
@@ -292,6 +402,7 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
       <div>
         <div style={{ fontSize: TYPE.body, color: "var(--ink-soft)", textTransform: "capitalize" }}>{TODAY_LABEL.format(new Date())}</div>
         <h1 className="hc-display" style={{ margin: "2px 0 0", fontSize: TYPE.display }}>Ciao, {session.name}</h1>
+        <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>Home · riepilogo della situazione</div>
         <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)", marginTop: 4, display: "flex", alignItems: "center", gap: 6 }}>
           <BookText size={14} />
           {fromPlan
@@ -395,20 +506,18 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>{todo}</div>
         <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>{onDemand}{deadlinesCard}{activityCard}</div>
       </div>
+      <section aria-label="Situazione per area" style={{ display: "flex", flexDirection: "column", gap: SPACE.md }}>
+        <h2 style={{ margin: 0, fontSize: TYPE.heading, fontWeight: 700, display: "flex", alignItems: "center", gap: SPACE.sm }}>
+          <LayoutGrid size={19} color="var(--accent)" /> Situazione per area
+        </h2>
+        <AreaOverview data={data} modules={modules} planDoc={planDoc} customDefs={customDefs} limits={limits} go={go} />
+      </section>
     </div>
   );
 
+  // Su schermi larghi la barra laterale è globale (AppLayout in App.jsx).
   if (wide) {
-    return (
-      <div className="hc-root" style={{ display: "grid", gridTemplateColumns: "264px minmax(0, 1fr)", minHeight: "100vh" }}>
-        <aside style={{ borderRight: "1px solid var(--line)", background: "var(--card)", padding: `${SPACE.xl}px ${SPACE.md}px`, position: "sticky", top: 0, height: "100vh", overflowY: "auto", display: "flex", flexDirection: "column" }}>
-          <div style={{ padding: "0 10px", marginBottom: SPACE.xl }}><Logo size={22} /></div>
-          <div style={{ flex: 1 }}><NavList groups={groups} onChoose={(opt) => go(opt.area, { registro: opt.registro })} compact /></div>
-          {logout}
-        </aside>
-        <main style={{ padding: SPACE.xxl, maxWidth: 1240, width: "100%" }}>{main}</main>
-      </div>
-    );
+    return <main className="hc-root" style={{ padding: SPACE.xxl, maxWidth: 1280, width: "100%" }}>{main}</main>;
   }
 
   return (
@@ -417,7 +526,7 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
         <Logo size={22} />
         {main}
         <Card title="Tutte le sezioni" icon={Boxes}>
-          <NavList groups={groups} onChoose={(opt) => go(opt.area, { registro: opt.registro })} />
+          <NavList groups={groups} activeKey="home" showHome={false} session={session} onChoose={(opt) => go(opt.area, { registro: opt.registro })} />
         </Card>
         {logout}
       </div>
