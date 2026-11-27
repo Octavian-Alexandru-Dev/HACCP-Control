@@ -124,6 +124,19 @@ Note:
 - Le impostazioni personali (tema, menu laterale) stanno in
   `staff/{uid}` (`appearance`, `navPrefs`) e si modificano in
   Impostazioni (`Settings.jsx`), non nella barra laterale.
+- Sicurezza (`firestore.rules`, provate da `tests/firestore-rules.spec.js`):
+  conta solo chi ha `staff/{uid}` con un ruolo; anagrafica e impostazioni
+  le scrive solo l'admin; le voci dei registri sono firmate da chi è
+  collegato (`userId`, `userName` = nome del profilo), `createdAt` = ora del
+  server, correggibili solo dall'autore entro 15 minuti (campi `editedAt`,
+  `editedBy`, `editedByName`, `original`) e mai cancellabili. La modalità
+  demo (Impostazioni, `staff.demoMode`) sblocca tutto solo se esiste
+  `demo/progetto`, che l'app non può creare: c'è nell'emulatore (seed) e va
+  creato a mano dalla console solo nel progetto di demo, mai in produzione.
+- Il seed scrive con il token "owner" dell'emulatore (salta le regole). La
+  pulizia dei test usa l'account tecnico `pulizia@test.local` (admin in
+  modalità demo): è l'unico che può cancellare voci di registro.
+  `demo-data.spec.js` gira nel progetto `piano` (stato globale).
 - Quando aggiungi una nuova feature UI, aggiungi o estendi uno spec in
   `tests/` accanto ad essa.
 

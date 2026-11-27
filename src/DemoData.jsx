@@ -33,7 +33,7 @@ function ResultNote({ result }) {
   return <div role="status" style={{ fontSize: TYPE.small, color: "var(--ink-soft)", marginTop: SPACE.sm }}>{result}</div>;
 }
 
-export default function DemoData({ onBack }) {
+export default function DemoData({ onBack, embedded = false }) {
   const session = useStaffSession();
   const [zones, setZones] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
@@ -110,9 +110,9 @@ export default function DemoData({ onBack }) {
   };
 
   return (
-    <div className="hc-root">
-      <TopBar title="Dati demo" onBack={onBack} />
-      <div style={{ maxWidth: 760, margin: "0 auto", padding: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.lg }}>
+    <div className={embedded ? undefined : "hc-root"}>
+      {!embedded && <TopBar title="Dati demo" onBack={onBack} />}
+      <div style={embedded ? { display: "flex", flexDirection: "column", gap: SPACE.lg } : { maxWidth: 760, margin: "0 auto", padding: SPACE.lg, display: "flex", flexDirection: "column", gap: SPACE.lg }}>
         <div className="hc-card" style={{ padding: SPACE.lg, fontSize: TYPE.small, color: "var(--ink-soft)", lineHeight: 1.5 }}>
           <strong style={{ color: "var(--ink)" }}>Solo per demo/test.</strong> Disponibile solo nell'ambiente di demo, mai nel
           progetto del locale. Le voci generate sono identiche a quelle inserite a mano, anche nei PDF esportati.

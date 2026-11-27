@@ -20,11 +20,13 @@ export default defineConfig({
     screenshot: "only-on-failure",
   },
   projects: [
-    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /(piano-haccp|magazzino-rigoroso)\.spec\.js/ },
+    { name: "chromium", use: { ...devices["Desktop Chrome"] }, testIgnore: /(piano-haccp|magazzino-rigoroso|demo-data)\.spec\.js/ },
     // L'importazione del piano HACCP cambia stato globale (settings/plan,
     // moduli attivi, calendario della dashboard): gira da sola, dopo tutti
-    // gli altri spec, così non interferisce con i test in parallelo.
-    { name: "piano", use: { ...devices["Desktop Chrome"] }, testMatch: /(piano-haccp|magazzino-rigoroso)\.spec\.js/, dependencies: ["chromium"] },
+    // gli altri spec, così non interferisce con i test in parallelo. Lo
+    // stesso vale per i dati demo (modalità demo dell'admin, rimozione di
+    // tutti i dati demo).
+    { name: "piano", use: { ...devices["Desktop Chrome"] }, testMatch: /(piano-haccp|magazzino-rigoroso|demo-data)\.spec\.js/, dependencies: ["chromium"] },
   ],
   webServer: [
     {

@@ -106,6 +106,11 @@ function TemperatureReading({ log }) {
       <strong>{formatTemperature(log.value)}</strong>{log.outOfRange && " · fuori range"}
       <div className="hc-print-reading-meta">{formatTime(log.at)} · {log.userName}</div>
       {late && <div className="hc-print-received">inviata {formatDate(received)} {formatTime(received)}</div>}
+      {log.editedAt && (
+        <div className="hc-print-received" data-testid="reading-corrected">
+          corretta da {log.editedByName} alle {formatTime(toDate(log.editedAt))}{log.original ? `, prima ${formatTemperature(log.original.value)}` : ""}
+        </div>
+      )}
     </div>
   );
 }

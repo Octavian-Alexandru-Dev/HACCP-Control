@@ -9,13 +9,10 @@
 // npm run emulators:up).
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, createUserWithEmailAndPassword, signInWithEmailAndPassword } from "firebase/auth";
-import { getFirestore, connectFirestoreEmulator, doc, setDoc } from "firebase/firestore";
 
 const app = initializeApp({ apiKey: "demo-key", projectId: "demo-haccp-test" });
 const auth = getAuth(app);
-const db = getFirestore(app);
 connectAuthEmulator(auth, "http://localhost:9099", { disableWarnings: true });
-connectFirestoreEmulator(db, "localhost", 8080);
 
 export const SEED_ACCOUNTS = {
   admin: { email: "admin@test.local", password: "Test1234!", name: "Valentin", role: "admin" },
@@ -23,7 +20,34 @@ export const SEED_ACCOUNTS = {
   // Nessun documento staff/{uid}: usato per testare lo stato "no-role" di
   // useStaffSession (staff-shared.jsx).
   noRole: { email: "norole@test.local", password: "Test1234!" },
+  // Solo per la pulizia tra un test e l'altro (tests/firestore-cleanup.js):
+  // admin in modalità demo, l'unico modo per cancellare voci di registro.
+  pulizia: { email: "pulizia@test.local", password: "Test1234!", name: "Pulizia test", role: "admin", demoMode: true, technical: true },
 };
+
+// Le regole (firestore.rules) non lasciano creare il primo admin né i dati
+// di partenza dall'app: il seed scrive con l'accesso amministrativo
+// dell'emulatore (token "owner"), che le salta. Solo emulatore.
+const FIRESTORE_REST = "http://localhost:8080/v1/projects/demo-haccp-test/databases/(default)/documents";
+
+function toValue(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (v instanceof Date) return { timestampValue: v.toISOString() };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(toValue) } };
+  if (typeof v === "boolean") return { booleanValue: v };
+  if (typeof v === "number") return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === "string") return { stringValue: v };
+  return { mapValue: { fields: Object.fromEntries(Object.entries(v).map(([k, x]) => [k, toValue(x)])) } };
+}
+
+async function adminSet(path, data) {
+  const res = await fetch(`${FIRESTORE_REST}/${path}`, {
+    method: "PATCH",
+    headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+    body: JSON.stringify({ fields: toValue(data).mapValue.fields }),
+  });
+  if (!res.ok) throw new Error(`Seed ${path}: ${res.status} ${await res.text()}`);
+}
 
 export const SEED_ZONES = {
   "zone-cucina": { name: "Cucina", order: 0 },
@@ -133,38 +157,41 @@ async function main() {
     const uid = await ensureUser(account);
     uids[key] = uid;
     if (account.role) {
-      await withRetry(() => setDoc(doc(db, "staff", uid), { name: account.name, role: account.role }));
+      const staff = { name: account.name, role: account.role, ...(account.demoMode ? { demoMode: true } : {}) };
+      await withRetry(() => adminSet(`staff/${uid}`, staff));
     }
   }
+  // L'emulatore è un ambiente di demo: la modalità demo può sbloccare le modifiche.
+  await withRetry(() => adminSet("demo/progetto", { note: "Progetto di demo: la modalità demo è disponibile." }));
 
   for (const [id, zone] of Object.entries(SEED_ZONES)) {
-    await withRetry(() => setDoc(doc(db, "zones", id), zone));
+    await withRetry(() => adminSet(`zones/${id}`, zone));
   }
   for (const [id, equipment] of Object.entries(SEED_EQUIPMENT)) {
-    await withRetry(() => setDoc(doc(db, "equipment", id), equipment));
+    await withRetry(() => adminSet(`equipment/${id}`, equipment));
   }
   for (const [id, task] of Object.entries(SEED_CLEANING_TASKS)) {
-    await withRetry(() => setDoc(doc(db, "cleaningTasks", id), task));
+    await withRetry(() => adminSet(`cleaningTasks/${id}`, task));
   }
 
   for (const [id, supplier] of Object.entries(SEED_SUPPLIERS)) {
-    await withRetry(() => setDoc(doc(db, "suppliers", id), supplier));
+    await withRetry(() => adminSet(`suppliers/${id}`, supplier));
   }
   for (const [id, lot] of Object.entries(SEED_LOTS)) {
-    await withRetry(() => setDoc(doc(db, "lots", id), { ...lot, recordedAt: new Date(), createdAt: new Date() }));
+    await withRetry(() => adminSet(`lots/${id}`, { ...lot, recordedAt: new Date(), createdAt: new Date() }));
   }
   for (const [id, product] of Object.entries(SEED_PRODUCTS)) {
-    await withRetry(() => setDoc(doc(db, "products", id), product));
+    await withRetry(() => adminSet(`products/${id}`, product));
   }
   for (const [id, recipe] of Object.entries(SEED_RECIPES)) {
-    await withRetry(() => setDoc(doc(db, "recipes", id), recipe));
+    await withRetry(() => adminSet(`recipes/${id}`, recipe));
   }
 
   console.log("[seed-emulator] Fatto:", uids);
   console.log("");
   console.log("Credenziali di accesso (emulatore locale — vedi npm run dev:local):");
   for (const account of Object.values(SEED_ACCOUNTS)) {
-    if (!account.role) continue; // account solo per test automatici, non per l'uso interattivo
+    if (!account.role || account.technical) continue; // account solo per test automatici, non per l'uso interattivo
     console.log(`  ${account.role.padEnd(9)} → ${account.email} / ${account.password}`);
   }
   console.log("");

@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_OPERATOR, SUPPLIER_CASEIFICIO, LOT_MOZZARELLA, LOT_MACINATO, RECIPE_RAGU } from "./test-env";
-import { deleteTestRegisterEntriesByProduct, deleteTestLotsByProduct } from "./firestore-cleanup";
+import { deleteTestRegisterEntriesByProduct, deleteTestLotsByProduct, deleteTestLotsByProductAnd } from "./firestore-cleanup";
 
 const RUN_ID = Math.floor(Math.random() * 100000);
 const PRODUCT = `Ricotta test ${RUN_ID}`;
@@ -15,7 +15,7 @@ test.describe("Accettazione merce, lotti e tracciabilità", () => {
     await deleteTestLotsByProduct(PRODUCT);
     await deleteTestLotsByProduct(REJECTED);
     // Solo il test di rintracciabilità produce Ragù in questo run.
-    await deleteTestLotsByProduct(RECIPE_RAGU);
+    await deleteTestLotsByProductAnd(RECIPE_RAGU, "quantity", `${RUN_ID} g`);
     await deleteTestRegisterEntriesByProduct(RECIPE_RAGU);
   });
 

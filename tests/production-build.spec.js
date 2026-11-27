@@ -7,7 +7,7 @@ import { TEST_ADMIN } from "./test-env";
 const PROD = "http://localhost:4174";
 
 test.describe("Build di produzione", () => {
-  test("niente generatore di dati demo: né in navigazione né via URL", async ({ page }) => {
+  test("niente generatore di dati demo: né in navigazione, né via URL, né in Impostazioni", async ({ page }) => {
     await page.goto(`${PROD}/`);
     await staffLogin(page, TEST_ADMIN);
     await expect(page.getByTestId("todo-card")).toBeVisible({ timeout: 15_000 });
@@ -17,6 +17,11 @@ test.describe("Build di produzione", () => {
     await page.goto(`${PROD}/?sezione=demo`);
     await expect(page.getByTestId("todo-card")).toBeVisible({ timeout: 15_000 });
     await expect(page.getByText(/solo per demo\/test/i)).toHaveCount(0);
+
+    // Né la modalità demo in Impostazioni.
+    await page.goto(`${PROD}/?sezione=impostazioni`);
+    await expect(page.getByRole("region", { name: "Aspetto" })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("region", { name: "Modalità demo" })).toHaveCount(0);
   });
 
   test("l'app si riapre senza connessione (service worker) e lo dice", async ({ page, context }) => {

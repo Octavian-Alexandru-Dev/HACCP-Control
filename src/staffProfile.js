@@ -42,3 +42,10 @@ export async function saveAppearance(uid, value) {
   applyAppearance(next);
   return updateDoc(staffDocRef(uid), { appearance: next });
 }
+
+// Modalità demo (solo ambiente di demo, Impostazioni): sblocca modifica e
+// cancellazione di qualsiasi voce. Le regole la rispettano solo nel progetto
+// di demo (documento demo/progetto): in produzione non sblocca nulla.
+export function saveDemoMode(uid, enabled) {
+  return updateDoc(staffDocRef(uid), { demoMode: !!enabled });
+}

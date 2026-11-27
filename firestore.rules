@@ -1,82 +1,181 @@
 rules_version = '2';
 
+// Regole di sicurezza di HACCP Control. Le verifica tests/firestore-rules.spec.js
+// (accessi consentiti e negati per ogni ruolo) contro l'emulatore.
+//
+// Principi:
+// - Conta solo chi ha un documento staff/{uid} con un ruolo: un account
+//   creato con la registrazione pubblica di Firebase Auth, senza staff, non
+//   legge e non scrive nulla.
+// - Il ruolo lo assegna solo un admin; ognuno può cambiare del proprio
+//   profilo solo firma, tema, menu laterale e modalità demo.
+// - Le voci dei registri (temperature, pulizie, registri a modulo) sono un
+//   elemento probatorio: l'autore è chi è collegato (userId e nome dal suo
+//   profilo), l'ora di ricezione è quella del server, e la voce si corregge
+//   solo dall'autore entro 15 minuti dalla ricezione, con la correzione
+//   tracciata. Dopo, nessuno può modificarla o cancellarla. Unica eccezione
+//   d'uso: chiudere una non conformità aperta.
+// - Modalità demo: un admin che la attiva (staff.demoMode) può modificare e
+//   cancellare tutto, ma solo in un progetto di demo, riconosciuto dal
+//   documento demo/progetto. Quel documento non si può creare dall'app
+//   (scrittura sempre negata): esiste solo nell'emulatore (seed) e nel
+//   progetto di demo, creato a mano dalla console. In produzione non c'è,
+//   quindi la modalità demo non sblocca nulla.
+
 service cloud.firestore {
   match /databases/{database}/documents {
 
-    // Stesso confine di fiducia del progetto del menù digitale: gli account
-    // (admin/operatore) sono creati a mano da chi amministra il locale, non
-    // con autoregistrazione pubblica — chiunque sia autenticato è personale
-    // fidato, quindi non serve una gerarchia di permessi più fine qui. La
-    // distinzione admin/operatore (es. chi può modificare l'anagrafica) è
-    // imposta dall'interfaccia, non da queste regole.
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function staffPath() {
+      return /databases/$(database)/documents/staff/$(request.auth.uid);
+    }
+
+    function staffData() {
+      return get(staffPath()).data;
+    }
+
+    function isStaff() {
+      return signedIn() && exists(staffPath())
+        && staffData().get('role', '') in ['admin', 'operatore'];
+    }
+
+    function isAdmin() {
+      return isStaff() && staffData().role == 'admin';
+    }
+
+    function isDemoProject() {
+      return exists(/databases/$(database)/documents/demo/progetto);
+    }
+
+    function demoEditing() {
+      return isAdmin() && isDemoProject() && staffData().get('demoMode', false) == true;
+    }
+
+    // Nome con cui l'app firma le voci (staff-shared.jsx: nome o email).
+    function myName() {
+      return staffData().get('name', request.auth.token.email);
+    }
+
+    // Nuova voce di registro: firmata da chi è collegato, ricevuta adesso.
+    function validNewEntry() {
+      return isStaff()
+        && request.resource.data.userId == request.auth.uid
+        && request.resource.data.userName == myName()
+        && request.resource.data.createdAt == request.time;
+    }
+
+    // Correzione dell'autore entro 15 minuti dalla ricezione: cambiano solo
+    // i campi ammessi, con chi e quando; il valore originale resta.
+    function authorCorrection(editable) {
+      return isStaff()
+        && resource.data.userId == request.auth.uid
+        && request.time < resource.data.createdAt + duration.value(15, 'm')
+        && request.resource.data.diff(resource.data).affectedKeys()
+             .hasOnly(editable.concat(['editedAt', 'editedBy', 'editedByName', 'original']))
+        && request.resource.data.editedAt == request.time
+        && request.resource.data.editedBy == request.auth.uid
+        && request.resource.data.editedByName == myName();
+    }
+
+    match /demo/{docId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
     match /staff/{uid} {
-      allow read, write: if request.auth != null;
+      allow read: if (signedIn() && request.auth.uid == uid) || isStaff();
+      allow create, delete: if isAdmin();
+      allow update: if isAdmin()
+        || (isStaff() && request.auth.uid == uid
+            && request.resource.data.diff(resource.data).affectedKeys()
+                 .hasOnly(['signatureUrl', 'navPrefs', 'appearance', 'demoMode']));
     }
 
-    // Zone (Cucina, Bar, Pizzeria, Magazzino, ...), configurabili dall'admin.
-    match /zones/{zoneId} {
-      allow read, write: if request.auth != null;
+    // Anagrafica e impostazioni: le legge tutto il personale, le scrive
+    // l'admin (come nell'interfaccia).
+    match /zones/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /equipment/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /cleaningTasks/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /suppliers/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /products/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /recipes/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
+    }
+    match /settings/{id} {
+      allow read: if isStaff();
+      allow write: if isAdmin();
     }
 
-    // Anagrafica frigoriferi/celle, con range di tolleranza per apparecchio.
-    match /equipment/{equipmentId} {
-      allow read, write: if request.auth != null;
+    // Registro temperature: nessun valore viene rifiutato (anche fuori
+    // range, vedi src/temperatureLogs.js); si corregge solo il valore e la
+    // nota, entro 15 minuti.
+    match /temperatureLogs/{id} {
+      allow read: if isStaff();
+      allow create: if validNewEntry() || demoEditing();
+      allow update: if authorCorrection(['value', 'outOfRange', 'correctiveNote']) || demoEditing();
+      allow delete: if demoEditing();
     }
 
-    // Registro temperature. Nessuna voce viene mai rifiutata (anche fuori
-    // range): il registro esiste apposta per intercettare i problemi, non
-    // per nasconderli — vedi src/temperatureLogs.js.
-    match /temperatureLogs/{logId} {
-      allow read, write: if request.auth != null;
+    // Pulizie fatte: registro neutro, mai un contatore di mansioni saltate.
+    match /cleaningLogs/{id} {
+      allow read: if isStaff();
+      allow create: if validNewEntry() || demoEditing();
+      allow update: if authorCorrection(['note']) || demoEditing();
+      allow delete: if demoEditing();
     }
 
-    // Definizioni delle mansioni di pulizia (prodotto, tempo di posa, DPI).
-    match /cleaningTasks/{taskId} {
-      allow read, write: if request.auth != null;
+    // Registri a modulo e produzioni (src/registerEntries.js). Oltre alla
+    // correzione dell'autore, chiunque del personale può chiudere una non
+    // conformità aperta (stato → chiusa, con chi e quando), anche dal bot.
+    match /registerEntries/{id} {
+      allow read: if isStaff();
+      allow create: if validNewEntry() || demoEditing();
+      allow update: if authorCorrection(['values', 'nonConforming', 'reasons', 'correctiveNote'])
+        || demoEditing()
+        || (isStaff()
+            && resource.data.registerType == 'nonconformita'
+            && resource.data.values.status == 'aperta'
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['values', 'closedBy', 'closedAt'])
+            && request.resource.data.values.diff(resource.data.values).affectedKeys().hasOnly(['status'])
+            && request.resource.data.values.status == 'chiusa'
+            && request.resource.data.closedBy == myName()
+            && request.resource.data.closedAt == request.time);
+      allow delete: if demoEditing();
     }
 
-    // Esecuzioni delle pulizie: solo un registro neutro di cosa è stato
-    // fatto, mai un contatore di mansioni saltate — vedi src/cleaningLogs.js.
-    match /cleaningLogs/{logId} {
-      allow read, write: if request.auth != null;
+    // Lotti: li crea il personale (accettazione merce, produzioni); si
+    // chiudono (esaurito / smaltito) con chi e quando, mai cancellati.
+    match /lots/{id} {
+      allow read: if isStaff();
+      allow create: if (isStaff() && request.resource.data.createdAt == request.time) || demoEditing();
+      allow update: if demoEditing()
+        || (isStaff()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status', 'statusBy', 'statusAt'])
+            && request.resource.data.statusBy == myName()
+            && request.resource.data.statusAt == request.time);
+      allow delete: if demoEditing();
     }
 
-    // Voci dei registri a modulo (cotture, abbattimento, accettazione
-    // merce, non conformità, …) e produzioni — una collection unica con
-    // `registerType`, vedi src/registerEntries.js e src/registers.js.
-    match /registerEntries/{entryId} {
-      allow read, write: if request.auth != null;
-    }
-
-    // Anagrafica fornitori (Accettazione merce, tracciabilità).
-    match /suppliers/{supplierId} {
-      allow read, write: if request.auth != null;
-    }
-
-    // Magazzino lotti: ingresso merce e produzioni interne, base di
-    // scadenze e tracciabilità. Mai cancellati, solo chiusi (esaurito /
-    // smaltito) — la delete resta comunque permessa all'admin dalla console.
-    match /lots/{lotId} {
-      allow read, write: if request.auth != null;
-    }
-
-    // Articoli di magazzino (unità, allergeni, prezzo): ingredienti delle
-    // ricette e collegamento dei lotti — predisposizione del Magazzino.
-    match /products/{productId} {
-      allow read, write: if request.auth != null;
-    }
-
-    // Ricette / schede di produzione (ingredienti, allergeni, durata).
-    match /recipes/{recipeId} {
-      allow read, write: if request.auth != null;
-    }
-
-    // Impostazioni del locale (settings/modules: registri attivi).
-    match /settings/{settingId} {
-      allow read, write: if request.auth != null;
-    }
-
-    // Tutto il resto è bloccato per sicurezza.
+    // Tutto il resto è bloccato.
     match /{document=**} {
       allow read, write: if false;
     }

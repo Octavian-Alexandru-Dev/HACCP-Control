@@ -4,7 +4,7 @@
 // (sposta/nascondi) è coperto da home-nav.spec.js.
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
-import { TEST_ADMIN } from "./test-env";
+import { TEST_ADMIN, TEST_OPERATOR } from "./test-env";
 import { resetAppearanceByName, appearanceByName } from "./firestore-cleanup";
 import { THEMES, MODES, contrastRatio, appearanceCss, normalizeAppearance } from "../src/themes.js";
 
@@ -42,6 +42,14 @@ test.describe("Temi (contratto)", () => {
     expect(appearanceCss({ theme: "ciro", mode: "light" })).toContain(`--bg: ${THEMES.ciro.dark.bg}`);
     expect(MODES.map((m) => m.label)).toEqual(["Automatico", "Chiaro", "Scuro"]);
   });
+});
+
+test("la modalità demo in Impostazioni è solo dell'admin", async ({ page }) => {
+  await page.goto("/");
+  await staffLogin(page, TEST_OPERATOR);
+  await openSettings(page);
+  await expect(page.getByRole("region", { name: "Menu laterale" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Modalità demo" })).toHaveCount(0);
 });
 
 test.describe.serial("Impostazioni → Aspetto", () => {

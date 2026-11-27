@@ -7,7 +7,7 @@
 // uno al posto dell'altro. Il registro serve a intercettare i problemi, non
 // a nasconderli.
 import React, { useState, useEffect, useMemo } from "react";
-import { AlertTriangle, Check, Thermometer, CloudOff } from "lucide-react";
+import { AlertTriangle, Check, Thermometer, CloudOff, Pencil } from "lucide-react";
 import {
   TopBar, TextInput, TextArea, PrimaryButton, EmptyState,
   formatTime, formatTemperature, measuredAt, toDate, TYPE, SPACE,
@@ -16,7 +16,10 @@ import { useStaffSession } from "./staff-shared";
 import { subscribeZones } from "./zones";
 import { subscribeEquipment, activeEquipment, equipmentByZone, isOutOfRange } from "./equipment";
 import { slotForTime, columnForLog } from "./core/temperatureGrid.js";
-import { subscribeTodayLogs, recordTemperatureLog, TIME_SLOTS, startOfDay } from "./temperatureLogs";
+import {
+  subscribeTodayLogs, recordTemperatureLog, TIME_SLOTS, startOfDay, canCorrect, correctTemperatureLog,
+} from "./temperatureLogs";
+import { DEMO_TOOLS } from "./env";
 
 // Le fasce sono le colonne del report (Ore 10/13/18/21): si propone la più
 // vicina all'ora attuale, senza impedire all'operatore di sceglierne
@@ -24,7 +27,77 @@ import { subscribeTodayLogs, recordTemperatureLog, TIME_SLOTS, startOfDay } from
 // anche nel PDF).
 const suggestedSlot = () => slotForTime(new Date());
 
-function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, userName }) {
+// Una lettura salvata. Si corregge (valore e nota) solo dall'autore entro
+// 15 minuti dalla ricezione, o sempre in modalità demo: il permesso vero lo
+// danno le regole (firestore.rules), qui si decide solo se mostrare il
+// pulsante. La correzione resta scritta sotto la lettura, con il valore
+// originale, chi e quando: il registro è un elemento probatorio.
+function ReadingLine({ log, equipment, userId, userName, demoMode, now }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState(String(log.value).replace(".", ","));
+  const [note, setNote] = useState(log.correctiveNote || "");
+  const [error, setError] = useState("");
+  const numeric = parseFloat(value.replace(",", "."));
+  const valid = value.trim() !== "" && Number.isFinite(numeric);
+  const out = valid && isOutOfRange(numeric, equipment);
+  const correctable = canCorrect(log, { uid: userId, demoMode, now });
+
+  const save = (e) => {
+    e.preventDefault();
+    if (!valid || (out && !note.trim())) return;
+    setError("");
+    correctTemperatureLog(log, { value: numeric, outOfRange: out, correctiveNote: note, userId, userName })
+      .catch((err) => {
+        console.error("[temperature] Correzione non riuscita:", err);
+        setError(err?.code === "permission-denied"
+          ? "Correzione non consentita: si può correggere solo una propria lettura, entro 15 minuti."
+          : "Correzione non riuscita. Riprova.");
+      });
+    setEditing(false);
+  };
+
+  return (
+    <div data-testid="reading-line" style={{ fontSize: TYPE.small }}>
+      <div style={{ display: "flex", alignItems: "flex-start", gap: SPACE.xs, color: log.outOfRange ? "var(--danger)" : "var(--ink-soft)" }}>
+        {log.outOfRange ? <AlertTriangle size={13} style={{ marginTop: 2, flexShrink: 0 }} /> : <Check size={13} style={{ marginTop: 2, flexShrink: 0 }} />}
+        {log.pending && <CloudOff size={13} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />}
+        <span style={{ flex: 1 }}>
+          {formatTemperature(log.value)} · {formatTime(measuredAt(log))} · {log.userName}
+          {log.correctiveNote && <span style={{ fontStyle: "italic" }}> · Nota: {log.correctiveNote}</span>}
+          {log.pending && <span data-testid="pending-sync"> · in attesa di invio</span>}
+          {log.editedAt && (
+            <span data-testid="reading-corrected" style={{ display: "block", color: "var(--ink-soft)" }}>
+              Corretta da {log.editedByName} alle {formatTime(toDate(log.editedAt))}
+              {log.original && <> · prima: {formatTemperature(log.original.value)}</>}
+            </span>
+          )}
+        </span>
+        {correctable && !editing && (
+          <button type="button" className="hc-btn" onClick={() => { setValue(String(log.value).replace(".", ",")); setNote(log.correctiveNote || ""); setEditing(true); }} aria-label={`Correggi la lettura ${formatTemperature(log.value)}`}
+            style={{ border: "none", background: "transparent", color: "var(--accent)", fontWeight: 600, cursor: "pointer", fontSize: TYPE.small, padding: "0 4px", minHeight: 32 }}>
+            <Pencil size={13} /> Correggi
+          </button>
+        )}
+      </div>
+      {editing && (
+        <form onSubmit={save} aria-label="Correzione della lettura" style={{ display: "flex", flexDirection: "column", gap: SPACE.xs, margin: `${SPACE.xs}px 0 ${SPACE.sm}px 19px` }}>
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", alignItems: "center" }}>
+            <TextInput inputMode="decimal" aria-label="Valore corretto" value={value} onChange={(e) => setValue(e.target.value)} style={{ flex: "0 1 120px" }} />
+            <PrimaryButton type="submit" disabled={!valid || (out && !note.trim())}>Salva correzione</PrimaryButton>
+            <button type="button" className="hc-btn" onClick={() => setEditing(false)} style={{ border: "none", background: "transparent", color: "var(--ink-soft)", cursor: "pointer", minHeight: 40 }}>Annulla</button>
+          </div>
+          {out && (
+            <TextArea rows={2} aria-label="Azione correttiva" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Valore fuori range: descrivi l'azione correttiva" />
+          )}
+          {!demoMode && <span style={{ color: "var(--ink-soft)" }}>La correzione resta visibile nel registro, con il valore di prima.</span>}
+        </form>
+      )}
+      {error && <div role="alert" style={{ color: "var(--danger)", marginTop: 2 }}>{error}</div>}
+    </div>
+  );
+}
+
+function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, userName, demoMode, now }) {
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -70,15 +143,7 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
       {slotLogs.length > 0 && (
         <div style={{ display: "flex", flexDirection: "column", gap: 4, marginBottom: SPACE.md }}>
           {slotLogs.map((log) => (
-            <div key={log.id} style={{ display: "flex", alignItems: "flex-start", gap: SPACE.xs, fontSize: TYPE.small, color: log.outOfRange ? "var(--danger)" : "var(--ink-soft)" }}>
-              {log.outOfRange ? <AlertTriangle size={13} style={{ marginTop: 2, flexShrink: 0 }} /> : <Check size={13} style={{ marginTop: 2, flexShrink: 0 }} />}
-              {log.pending && <CloudOff size={13} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />}
-              <span>
-                {formatTemperature(log.value)} · {formatTime(measuredAt(log))} · {log.userName}
-                {log.correctiveNote && <span style={{ fontStyle: "italic" }}> · Nota: {log.correctiveNote}</span>}
-                {log.pending && <span data-testid="pending-sync"> · in attesa di invio</span>}
-              </span>
-            </div>
+            <ReadingLine key={log.id} log={log} equipment={equipment} userId={userId} userName={userName} demoMode={demoMode} now={now} />
           ))}
         </div>
       )}
@@ -124,6 +189,12 @@ export default function TemperatureCheck({ onBack, initialSlot = null }) {
   const [todayLogs, setTodayLogs] = useState([]);
   const [selectedZoneId, setSelectedZoneId] = useState(null);
   const [slot, setSlot] = useState(() => initialSlot || suggestedSlot());
+  // Orologio per far sparire "Correggi" allo scadere dei 15 minuti.
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(id);
+  }, []);
 
   useEffect(() => subscribeZones(setZones, (err) => console.error("[temperature] Errore lettura zone:", err)), []);
   useEffect(() => subscribeEquipment(setEquipmentList, (err) => console.error("[temperature] Errore lettura apparecchiature:", err)), []);
@@ -205,6 +276,8 @@ export default function TemperatureCheck({ onBack, initialSlot = null }) {
                   todayLogsForEquipment={logsByEquipment.get(equipment.id) || []}
                   userId={session.user.uid}
                   userName={session.name}
+                  demoMode={DEMO_TOOLS && session.demoMode}
+                  now={now}
                 />
               ))
             )}

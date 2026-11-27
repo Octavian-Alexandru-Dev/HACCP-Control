@@ -220,6 +220,12 @@ funziona e si possono salvare preferiti sul tablet.
   nasconderli.
 - Sotto ogni apparecchio compaiono le letture di oggi in quella fascia:
   valore, ora, operatore, nota.
+- **Elemento probatorio**: ogni lettura è firmata da chi è collegato e
+  datata dal server. Si corregge solo da chi l'ha registrata, entro 15
+  minuti; la correzione resta scritta (chi, quando, valore di prima) anche
+  nel PDF. Dopo, nessuno può modificarla o cancellarla: lo impongono le
+  regole Firestore, non solo l'interfaccia. Unica eccezione la **modalità
+  demo** (Impostazioni, solo admin e solo nell'ambiente di demo).
 - **Nomi distinti**: due apparecchi non possono chiamarsi allo stesso modo
   (es. "Freezer 1 cucina", "Freezer 2 cucina"), perché nel registro e nel
   report ogni lettura si riconosce dal nome.
@@ -449,7 +455,7 @@ Nome, ruolo e **firma**, salvata **direttamente nel database**
   1 MB);
 - un'immagine senza tratto viene rifiutata con un messaggio chiaro.
 
-### Dati demo (admin, solo ambiente di demo)
+### Dati demo (admin, solo ambiente di demo, in Impostazioni → Modalità demo)
 
 Per preparare in pochi minuti un'app "piena" da presentare al cliente,
 **identica alla versione finale**:

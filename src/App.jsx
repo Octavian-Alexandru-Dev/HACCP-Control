@@ -15,7 +15,7 @@
 // case-insensitive and "./DemoData" resolved to demoData.js (blank page).
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
-  ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, Sparkles, ChefHat, Boxes, BookOpen, BookMarked, BookText, Package, Settings as SettingsIcon,
+  ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, ChefHat, Boxes, BookOpen, BookMarked, BookText, Package, Settings as SettingsIcon,
 } from "lucide-react";
 import { useUrlState, FALLBACK_STYLE, useWide } from "./shared";
 import { AppLayout } from "./Navigation";
@@ -27,7 +27,6 @@ import { registerIcon } from "./icons";
 import { subscribeModules, isModuleEnabled } from "./settings";
 import { usePlanDoc, planCustomRegisters } from "./plan";
 import { MOMENT_TO_SLOT } from "./schedule";
-import { DEMO_TOOLS } from "./env";
 import SyncBanner from "./SyncBanner.jsx";
 import { applyAppearance } from "./appearance";
 
@@ -36,7 +35,6 @@ const TemperatureCheck = lazy(() => import("./TemperatureCheck.jsx"));
 const CleaningPlan = lazy(() => import("./CleaningPlan.jsx"));
 const Admin = lazy(() => import("./Admin.jsx"));
 const Report = lazy(() => import("./Report.jsx"));
-const DemoData = lazy(() => import("./DemoData.jsx"));
 const Profile = lazy(() => import("./Profile.jsx"));
 const PrintReport = lazy(() => import("./PrintReport.jsx"));
 const RegisterView = lazy(() => import("./RegisterView.jsx"));
@@ -113,7 +111,6 @@ function AppShell() {
         canAdmin && { key: "anagrafica", label: "Anagrafica", icon: ShieldCheck, area: "anagrafica" },
         canAdmin && { key: "ricette", label: "Ricette", icon: BookMarked, area: "ricette" },
         canAdmin && { key: "report", label: "Esporta report", icon: FileDown, area: "report" },
-        canAdmin && DEMO_TOOLS && { key: "demo", label: "Dati demo", icon: Sparkles, area: "demo" },
         canOperate && { key: "guida", label: "Guida HACCP", icon: BookOpen, area: "guida" },
         ready && { key: "profilo", label: "Profilo", icon: UserCircle, area: "profilo" },
         ready && { key: "impostazioni", label: "Impostazioni", icon: SettingsIcon, area: "impostazioni", pinned: true },
@@ -165,7 +162,6 @@ function AppShell() {
           case "ricette": return canAdmin ? <Recipes onBack={onBack} /> : dashboard;
           case "articoli": return canAdmin ? <Products onBack={onBack} /> : dashboard;
           case "report": return canAdmin ? <Report onBack={onBack} planDoc={planDoc} /> : dashboard;
-          case "demo": return canAdmin && DEMO_TOOLS ? <DemoData onBack={onBack} /> : dashboard;
           case "profilo": return <Profile onBack={onBack} />;
           case "impostazioni": return <Settings groups={groups} session={session} onBack={onBack} />;
           default: return dashboard;

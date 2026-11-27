@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_ADMIN, SUPPLIER_CASEIFICIO, RECIPE_RAGU, LOT_MACINATO } from "./test-env";
-import { deleteTestProductByName, deleteTestRegisterEntriesByProduct, deleteTestLotsByProduct } from "./firestore-cleanup";
+import { deleteTestProductByName, deleteTestRegisterEntriesByProduct, deleteTestLotsByProduct, deleteTestLotsByProductAnd } from "./firestore-cleanup";
 
 // Predisposizione del Magazzino: articoli (products.js, Products.jsx),
 // ingredienti strutturati delle ricette, food cost, produzioni con dosi e
@@ -15,7 +15,7 @@ test.describe("Articoli di magazzino e food cost", () => {
     await deleteTestRegisterEntriesByProduct(PRODUCT);
     await deleteTestLotsByProduct(PRODUCT);
     await deleteTestProductByName(PRODUCT);
-    await deleteTestLotsByProduct(RECIPE_RAGU);
+    await deleteTestLotsByProductAnd(RECIPE_RAGU, "portions", 20);
     await deleteTestRegisterEntriesByProduct(RECIPE_RAGU);
   });
 

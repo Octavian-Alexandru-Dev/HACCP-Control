@@ -5,6 +5,9 @@
 // reale.
 export const TEST_ADMIN = { email: "admin@test.local", password: "Test1234!" };
 export const TEST_OPERATOR = { email: "operatore@test.local", password: "Test1234!" };
+// Account tecnico per la pulizia tra un test e l'altro: admin in modalità
+// demo (le regole lasciano cancellare voci di registro solo così).
+export const TEST_CLEANUP = { email: "pulizia@test.local", password: "Test1234!" };
 // Autenticato ma senza staff/{uid} — stato "no-role" (staff-shared.jsx).
 export const TEST_NO_ROLE = { email: "norole@test.local", password: "Test1234!" };
 

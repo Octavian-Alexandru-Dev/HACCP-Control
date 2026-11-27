@@ -45,6 +45,7 @@ export function useStaffSession() {
     navPrefs: staffDoc.navPrefs || null,
     // Tema e chiaro/scuro personali (themes.js, Settings.jsx).
     appearance: staffDoc.appearance || null,
+    demoMode: staffDoc.demoMode === true,
   };
 }
 

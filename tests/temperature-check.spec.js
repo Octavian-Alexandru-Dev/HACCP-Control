@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_OPERATOR, ZONE_CUCINA, EQUIPMENT_FRIGO_CARNI } from "./test-env";
+import { writeTemperatureLogAs } from "./firestore-cleanup";
 
 // Valori distinti per test, per non essere confusi con letture di un altro
 // test in esecuzione in parallelo sullo stesso apparecchio seed (fullyParallel: true).
@@ -62,5 +63,41 @@ test.describe("Registro temperature", () => {
 
     await expect(card).toContainText(`${OUT_OF_RANGE_VALUE},0 °C`);
     await expect(card).toContainText(CORRECTIVE_NOTE);
+  });
+
+  // Elemento probatorio: la lettura è firmata da chi è collegato e si
+  // corregge solo dall'autore entro 15 minuti; la correzione resta scritta.
+  test.describe("Correzione entro 15 minuti", () => {
+    const BAR = "Frigo bar"; // range 2/6 °C, usato solo da questi test
+    const d = RUN_ID % 10;
+    const mine = `5,${d}`; const fixed = `4,${d}`;
+    const byOther = `2,${d}`; const old = `3,${d}`;
+    let cleanups = [];
+    test.afterEach(async () => { await Promise.all(cleanups.map((f) => f())); cleanups = []; });
+
+    test("la propria lettura si corregge e resta la traccia; quelle altrui o vecchie no", async ({ page }) => {
+      cleanups.push(await writeTemperatureLogAs({ authorName: "Valentin", equipmentId: "eq-frigo-bar", zoneId: "zone-bar", value: Number(byOther.replace(",", ".")) }));
+      cleanups.push(await writeTemperatureLogAs({ authorName: "Operatore di test", equipmentId: "eq-frigo-bar", zoneId: "zone-bar", value: Number(old.replace(",", ".")), minutesAgo: 20 }));
+      await page.getByRole("button", { name: "Bar", exact: true }).click();
+      const card = page.locator(".hc-card", { hasText: BAR }).first();
+      await card.getByPlaceholder("°C").fill(mine);
+      await card.getByRole("button", { name: /registra/i }).click();
+
+      const line = card.getByTestId("reading-line").filter({ hasText: `${mine} °C` });
+      await line.getByRole("button", { name: `Correggi la lettura ${mine} °C` }).click();
+      await card.getByLabel("Valore corretto").fill(fixed);
+      await card.getByRole("button", { name: "Salva correzione" }).click();
+      const corrected = card.getByTestId("reading-line").filter({ hasText: `${fixed} °C` });
+      await expect(corrected.getByTestId("reading-corrected")).toContainText("Corretta da Operatore di test");
+      await expect(corrected.getByTestId("reading-corrected")).toContainText(`prima: ${mine} °C`);
+
+      // Lettura di un altro e lettura propria di 20 minuti fa: niente "Correggi".
+      const other = card.getByTestId("reading-line").filter({ hasText: `${byOther} °C` });
+      const stale = card.getByTestId("reading-line").filter({ hasText: `${old} °C` });
+      await expect(other).toContainText("Valentin");
+      await expect(stale).toBeVisible();
+      await expect(other.getByRole("button", { name: /correggi/i })).toHaveCount(0);
+      await expect(stale.getByRole("button", { name: /correggi/i })).toHaveCount(0);
+    });
   });
 });

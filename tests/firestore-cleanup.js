@@ -2,7 +2,9 @@
 // Playwright, per non lasciare residui tra test che girano in parallelo
 // nello stesso run (fullyParallel: true) contro lo stesso emulatore. Usa il
 // client SDK di Firebase direttamente in Node, connesso all'emulatore
-// locale (mai a un progetto reale — vedi tests/global-setup.js).
+// locale (mai a un progetto reale — vedi tests/global-setup.js), con
+// l'account tecnico TEST_CLEANUP: admin in modalità demo, perché le regole
+// non lasciano cancellare le voci dei registri a nessun altro.
 //
 // I test sul registro temperature/piano pulizia non hanno bisogno di un
 // analogo cleanup: usano l'anagrafica seed (fissa) e asseriscono sulla
@@ -11,13 +13,13 @@
 // stesso giorno in parallelo.
 import { signInWithEmailAndPassword } from "firebase/auth";
 import { collection, query, where, getDocs, deleteDoc } from "firebase/firestore";
-import { TEST_ADMIN } from "./test-env.js";
+import { TEST_CLEANUP } from "./test-env.js";
 import { auth, db } from "./helpers/emulatorApp.js";
 
 let signInPromise = null;
 function ensureSignedIn() {
   if (!signInPromise) {
-    signInPromise = signInWithEmailAndPassword(auth, TEST_ADMIN.email, TEST_ADMIN.password);
+    signInPromise = signInWithEmailAndPassword(auth, TEST_CLEANUP.email, TEST_CLEANUP.password);
   }
   return signInPromise;
 }
@@ -69,6 +71,18 @@ export async function cleaningDaysForTask(taskName, days) {
 export const deleteTestRegisterEntriesByProduct = (product) => deleteWhere("registerEntries", "values.product", product);
 export const deleteTestRegisterEntriesByField = (field, value) => deleteWhere("registerEntries", `values.${field}`, value);
 export const deleteTestLotsByProduct = (product) => deleteWhere("lots", "product", product);
+// Lotti di produzione della ricetta seed: magazzino.spec e traceability.spec
+// la producono entrambi in parallelo, quindi ognuno cancella solo i propri
+// (riconosciuti da un campo in più), mai quelli dell'altro.
+export async function deleteTestLotsByProductAnd(product, field, value) {
+  try {
+    await ensureSignedIn();
+    const snap = await getDocs(query(collection(db, "lots"), where("product", "==", product), where(field, "==", value)));
+    await Promise.all(snap.docs.map((d) => deleteDoc(d.ref)));
+  } catch (err) {
+    console.error(`[test cleanup] Eliminazione lotti ${product} (${field}=${value}) fallita:`, err.message || err);
+  }
+}
 export const deleteTestSupplierByName = (name) => deleteWhere("suppliers", "name", name);
 export const deleteTestRecipeByName = (name) => deleteWhere("recipes", "name", name);
 export const deleteTestRegisterEntriesByType = (type) => deleteWhere("registerEntries", "registerType", type);
@@ -160,4 +174,31 @@ export async function countRegisterEntriesByType(type) {
   await ensureSignedIn();
   const snap = await getDocs(query(collection(db, "registerEntries"), where("registerType", "==", type)));
   return snap.size;
+}
+
+// Modalità demo di un utente (staff.demoMode), cercato per nome. Usato da
+// demo-data.spec.js per spegnerla sempre a fine test.
+export async function setDemoModeByName(name, enabled) {
+  const { updateDoc } = await import("firebase/firestore");
+  await ensureSignedIn();
+  const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+  await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { demoMode: !!enabled })));
+}
+
+// Lettura firmata da un altro utente (per nome) e ricevuta `minutesAgo`
+// minuti fa, nella fascia proposta adesso: si scrive solo con la modalità
+// demo dell'account tecnico (le regole non lo permettono a nessun altro).
+// Restituisce la funzione che la elimina. Usato da temperature-check.spec.js.
+export async function writeTemperatureLogAs({ authorName, equipmentId, zoneId, value, minutesAgo = 0 }) {
+  const { doc, setDoc, deleteDoc, Timestamp } = await import("firebase/firestore");
+  const { slotForTime } = await import("../src/core/temperatureGrid.js");
+  await ensureSignedIn();
+  const staff = await getDocs(query(collection(db, "staff"), where("name", "==", authorName)));
+  const at = Timestamp.fromDate(new Date(Date.now() - minutesAgo * 60_000));
+  const ref = doc(collection(db, "temperatureLogs"));
+  await setDoc(ref, {
+    equipmentId, zoneId, value, slot: slotForTime(new Date()), source: "manual", outOfRange: false, correctiveNote: null,
+    userId: staff.docs[0].id, userName: authorName, recordedAt: at, createdAt: at,
+  });
+  return () => deleteDoc(ref);
 }

@@ -15,7 +15,7 @@
 // register's whole purpose is to catch equipment problems, and a hidden
 // reading is a hidden problem.
 import {
-  collection, doc, setDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
+  collection, doc, setDoc, updateDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
 } from "firebase/firestore";
 import { db } from "./firebase-db";
 import { trackWrite } from "./syncStatus";
@@ -88,4 +88,30 @@ export function endOfDay(date) {
   const d = new Date(date);
   d.setHours(23, 59, 59, 999);
   return d;
+}
+
+// Una lettura si corregge solo entro 15 minuti dalla ricezione e solo da chi
+// l'ha registrata (firestore.rules lo impone; qui serve a mostrare o no il
+// pulsante). In modalità demo si corregge sempre.
+export const CORRECTION_WINDOW_MS = 15 * 60 * 1000;
+
+export function canCorrect(log, { uid, demoMode = false, now = Date.now() }) {
+  if (demoMode) return true;
+  if (log.userId !== uid) return false;
+  const received = log.createdAt?.toDate ? log.createdAt.toDate() : null;
+  return !received || now - received.getTime() < CORRECTION_WINDOW_MS;
+}
+
+// La correzione resta tracciata: chi e quando, e il valore originale
+// (salvato alla prima correzione, poi mai più toccato).
+export function correctTemperatureLog(log, { value, outOfRange, correctiveNote, userId, userName }) {
+  return trackWrite(updateDoc(doc(temperatureLogsRef(), log.id), {
+    value,
+    outOfRange,
+    correctiveNote: outOfRange ? String(correctiveNote || "").trim() : null,
+    ...(log.original ? {} : { original: { value: log.value, outOfRange: !!log.outOfRange, correctiveNote: log.correctiveNote || null } }),
+    editedAt: serverTimestamp(),
+    editedBy: userId,
+    editedByName: userName,
+  }));
 }

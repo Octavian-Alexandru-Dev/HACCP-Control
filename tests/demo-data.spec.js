@@ -2,7 +2,7 @@ import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_ADMIN } from "./test-env";
 import {
-  deleteDemoTemperatureLogs, deleteDemoCleaningLogs, deleteTestEquipmentByName, deleteTestZoneByName, cleaningDaysForTask,
+  deleteDemoTemperatureLogs, deleteDemoCleaningLogs, deleteTestEquipmentByName, deleteTestZoneByName, cleaningDaysForTask, setDemoModeByName, writeTemperatureLogAs,
 } from "./firestore-cleanup";
 import { CLEANING_TASK_BANCO } from "./test-env";
 
@@ -15,6 +15,20 @@ const ZONE = `Cantina ${RUN_ID}`;
 const FRIDGE = `Frigo vini ${RUN_ID}`;
 const FRIDGE_RENAMED = `Frigo vini bianchi ${RUN_ID}`;
 
+// La modalità demo sta in Impostazioni (solo admin, solo ambiente di demo):
+// accesa, mostra gli strumenti dei dati demo.
+async function openDemoMode(page, { login = true } = {}) {
+  await page.goto("/?sezione=impostazioni");
+  if (login) await staffLogin(page, TEST_ADMIN);
+  const section = page.getByRole("region", { name: "Modalità demo" });
+  const toggle = section.getByRole("switch", { name: "Modalità demo attiva" });
+  await expect(toggle).toBeVisible({ timeout: 10_000 });
+  if (!(await toggle.isChecked())) await toggle.check();
+  await expect(toggle).toBeChecked();
+  await expect(page.getByText(/solo per demo\/test/i)).toBeVisible({ timeout: 10_000 });
+  return section;
+}
+
 async function readCount(page, prefixPattern) {
   const text = await page.locator("body").innerText();
   const match = text.match(prefixPattern);
@@ -26,6 +40,7 @@ test.describe("Dati demo (admin)", () => {
   // test di questo file in parallelo si cancellerebbero i dati a vicenda.
   test.describe.configure({ mode: "serial" });
   test.afterEach(async () => {
+    await setDemoModeByName("Valentin", false);
     await deleteDemoTemperatureLogs();
     await deleteDemoCleaningLogs();
     await deleteTestEquipmentByName(FRIDGE);
@@ -36,9 +51,9 @@ test.describe("Dati demo (admin)", () => {
   test("locale e frigo dalla schermata demo, letture sempre nel range, PDF identico a quello reale, rimozione in blocco", async ({ page, context }) => {
     test.setTimeout(60_000);
     page.on("dialog", (d) => d.accept());
-    await page.goto("/?sezione=demo");
-    await staffLogin(page, TEST_ADMIN);
-    await expect(page.getByText(/solo per demo\/test/i)).toBeVisible({ timeout: 10_000 });
+    await openDemoMode(page);
+    // Non è più una voce del menu laterale.
+    await expect(page.getByRole("navigation", { name: "Sezioni" }).getByRole("button", { name: "Dati demo" })).toHaveCount(0);
 
     // 1. Nuovo locale e nuovo frigo, poi modifica del range e del nome.
     const anagrafica = page.getByRole("region", { name: "Locali e frigoriferi" });
@@ -107,7 +122,7 @@ test.describe("Dati demo (admin)", () => {
     await popup.close();
 
     // 4. Rimozione in blocco, poi il frigo si elimina.
-    await page.goto("/?sezione=demo");
+    await openDemoMode(page, { login: false });
     await page.getByRole("button", { name: /rimuovi tutti i dati demo/i }).click();
     await expect(page.getByText(/eliminat[oi] \d+/i)).toBeVisible({ timeout: 10_000 });
     expect(await readCount(page, /Eliminat[oi]\s+(\d+)/i)).toBe(created);
@@ -119,8 +134,7 @@ test.describe("Dati demo (admin)", () => {
 
   test("piano di pulizia demo e opzione fuori range", async ({ page }) => {
     page.on("dialog", (d) => d.accept());
-    await page.goto("/?sezione=demo");
-    await staffLogin(page, TEST_ADMIN);
+    await openDemoMode(page);
     const generation = page.getByRole("region", { name: "Generazione" });
     await expect(generation).toBeVisible({ timeout: 10_000 });
     await generation.getByLabel(/periodo/i).selectOption({ label: "Ultimi 7 giorni" });
@@ -131,5 +145,26 @@ test.describe("Dati demo (admin)", () => {
     expect(days).toHaveLength(6);
     await generation.getByRole("checkbox", { name: /fuori range/i }).check();
     await expect(generation.getByRole("checkbox", { name: /fuori range/i })).toBeChecked();
+  });
+
+  test("spenta nasconde gli strumenti; accesa lascia correggere anche le letture altrui e vecchie", async ({ page }) => {
+    const remove = await writeTemperatureLogAs({ authorName: "Operatore di test", equipmentId: "eq-frigo-bar", zoneId: "zone-bar", value: 5.5, minutesAgo: 30 });
+    try {
+      const section = await openDemoMode(page);
+      await section.getByRole("switch", { name: "Modalità demo attiva" }).uncheck();
+      await expect(page.getByText(/solo per demo\/test/i)).toHaveCount(0);
+      await section.getByRole("switch", { name: "Modalità demo attiva" }).check();
+      await expect(page.getByText(/solo per demo\/test/i)).toBeVisible();
+
+      await page.getByRole("navigation", { name: "Sezioni" }).getByRole("button", { name: "Temperature frigo", exact: true }).click();
+      await page.getByRole("button", { name: "Bar", exact: true }).click();
+      const line = page.getByTestId("reading-line").filter({ hasText: "5,5 °C" }).filter({ hasText: "Operatore di test" });
+      await line.getByRole("button", { name: "Correggi la lettura 5,5 °C" }).click();
+      await page.getByLabel("Valore corretto").fill("5,6");
+      await page.getByRole("button", { name: "Salva correzione" }).click();
+      await expect(page.getByTestId("reading-line").filter({ hasText: "5,6 °C" }).getByTestId("reading-corrected")).toContainText("Corretta da Valentin");
+    } finally {
+      await remove();
+    }
   });
 });
