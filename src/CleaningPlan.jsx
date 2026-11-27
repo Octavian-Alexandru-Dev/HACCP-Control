@@ -8,7 +8,7 @@
 // mostra solo cosa è stato fatto, mai cosa non lo è stato.
 import React, { useState, useEffect, useMemo } from "react";
 import { Check, SprayCan, Droplets, Shield, Clock } from "lucide-react";
-import { TopBar, EmptyState, formatTime, TYPE, SPACE } from "./shared";
+import { TopBar, EmptyState, formatTime, measuredAt, TYPE, SPACE } from "./shared";
 import { useStaffSession } from "./staff-shared";
 import { subscribeZones } from "./zones";
 import { subscribeCleaningTasks, activeCleaningTasks } from "./cleaningTasks";
@@ -25,15 +25,10 @@ function InfoChip({ icon: Icon, children }) {
 }
 
 function CleaningTaskCard({ task, logsForTask, userId, userName }) {
-  const [saving, setSaving] = useState(false);
-
-  const markDone = async () => {
-    setSaving(true);
-    try {
-      await recordCleaningCompletion({ taskId: task.id, taskName: task.name, zoneId: task.zoneId, userId, userName });
-    } finally {
-      setSaving(false);
-    }
+  // Non aspetta il server: funziona anche offline (vedi SyncBanner).
+  const markDone = () => {
+    recordCleaningCompletion({ taskId: task.id, taskName: task.name, zoneId: task.zoneId, userId, userName })
+      .catch((err) => console.error("[pulizie] Salvataggio non riuscito:", err));
   };
 
   return (
@@ -49,7 +44,6 @@ function CleaningTaskCard({ task, logsForTask, userId, userName }) {
         </div>
         <button
           onClick={markDone}
-          disabled={saving}
           className="hc-btn"
           style={{
             flexShrink: 0, display: "flex", alignItems: "center", gap: 6, padding: "10px 16px",
@@ -65,8 +59,7 @@ function CleaningTaskCard({ task, logsForTask, userId, userName }) {
         <div style={{ marginTop: SPACE.sm, paddingTop: SPACE.sm, borderTop: "1px solid var(--line)", display: "flex", flexDirection: "column", gap: 3 }}>
           {logsForTask.map((log) => (
             <div key={log.id} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: TYPE.tiny, color: "var(--ink-soft)" }}>
-              <Check size={11} color="var(--accent)" /> {formatTime(log.createdAt)} · {log.userName}
-              {log.source === "demo" && <span style={{ opacity: 0.7 }}> · demo</span>}
+              <Check size={11} color="var(--accent)" /> {formatTime(measuredAt(log))} · {log.userName}{log.pending ? " · in attesa di invio" : ""}
             </div>
           ))}
         </div>

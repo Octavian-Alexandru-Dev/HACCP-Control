@@ -1,19 +1,15 @@
 // Generatore di dati demo per il registro temperature e il piano di
-// pulizia — scrive letture/completamenti con valori casuali ma plausibili
-// (temperature vicine al centro del range di tolleranza dell'apparecchio,
-// occasionalmente fuori range con una nota correttiva coerente; pulizie
-// distribuite secondo la frequenza di ogni mansione), utile per popolare
-// rapidamente l'app durante demo/sviluppo/test invece di inserire a mano
-// decine di voci una per una.
+// pulizia: letture e completamenti casuali ma plausibili (temperature
+// sempre dentro il range di ogni apparecchio, addensate verso il centro;
+// pulizie distribuite secondo la frequenza di ogni mansione), per popolare
+// l'app in un ambiente di demo da presentare al cliente.
 //
-// Ogni voce generata porta `source: "demo"` (temperatureLogs.js documenta già
-// `source: "manual" | "sensor"`; qui si aggiunge il terzo valore) così resta
-// sempre distinguibile da una registrazione reale: DemoData.jsx la marca in
-// UI, Report.jsx la esclude dai PDF per le ispezioni ASL (mai dati fittizi in
-// un documento di conformità), e può essere rimossa in blocco con
-// `deleteAllDemoData`. L'autore resta chi genera i dati (uid/nome
-// dell'admin loggato, mai un nome inventato): tracciabilità onesta su chi ha
-// prodotto la voce, anche quando la voce stessa è fittizia.
+// Disponibile solo in ambiente di demo (DEMO_TOOLS in env.js). Lì le voci
+// generate sono identiche a quelle inserite a mano in ogni schermata e nei
+// PDF: il cliente vede esattamente l'app finale. L'unica differenza è
+// interna, `source: "demo"`, che serve solo a rimuoverle in blocco con
+// `deleteAllDemoData` e non viene mai mostrata. L'autore resta chi genera i
+// dati (uid/nome dell'admin collegato).
 import {
   doc, getDocs, query, where, writeBatch, Timestamp,
 } from "firebase/firestore";
@@ -54,16 +50,19 @@ function roundToOneDecimal(n) {
 
 // Distribuzione triangolare (media di due uniformi) invece di una uniforme
 // pura: i valori si addensano verso il centro del range, come farebbe un
-// frigorifero che lavora bene, invece di saltare tra i due estremi.
+// frigorifero che lavora bene, invece di saltare tra i due estremi. Sempre
+// DENTRO il range dell'apparecchio (estremi compresi), salvo che si chieda
+// esplicitamente qualche fuori range per mostrare le azioni correttive.
 const OUT_OF_RANGE_CHANCE = 0.08;
-function randomTemperatureValue(equipment) {
+export function randomTemperatureValue(equipment, { includeOutOfRange = false } = {}) {
   const { tMin, tMax } = equipment;
-  if (Math.random() < OUT_OF_RANGE_CHANCE) {
+  if (includeOutOfRange && Math.random() < OUT_OF_RANGE_CHANCE) {
     const deviation = 0.3 + Math.random() * 1.7;
     return roundToOneDecimal(Math.random() < 0.5 ? tMin - deviation : tMax + deviation);
   }
   const t = (Math.random() + Math.random()) / 2;
-  return roundToOneDecimal(tMin + (tMax - tMin) * t);
+  // L'arrotondamento a un decimale non deve mai portare fuori dagli estremi.
+  return Math.min(tMax, Math.max(tMin, roundToOneDecimal(tMin + (tMax - tMin) * t)));
 }
 
 function dateAtHour(day, hour, minute) {
@@ -141,11 +140,11 @@ function dateRangeForDays(days) {
 // nell'intervallo richiesto. Non duplica mai uno slot già registrato
 // (demo o reale) nello stesso giorno, e non genera letture nel futuro (uno
 // slot "chiusura" di oggi pomeriggio non esiste ancora se sono le 15:00).
-export async function generateDemoTemperatureLogs({ equipmentList, days, userId, userName }) {
+export async function generateDemoTemperatureLogs({ equipmentList, days, userId, userName, includeOutOfRange = false }) {
   const { from, to } = dateRangeForDays(days);
   const existing = await fetchLogsInRange({ from, to });
   const existingKeys = new Set(
-    existing.map((l) => `${l.equipmentId}|${l.slot}|${dayKey(toDate(l.createdAt) || new Date(0))}`)
+    existing.map((l) => `${l.equipmentId}|${l.slot}|${dayKey(toDate(l.recordedAt || l.createdAt) || new Date(0))}`)
   );
 
   const now = new Date();
@@ -158,7 +157,7 @@ export async function generateDemoTemperatureLogs({ equipmentList, days, userId,
         if (existingKeys.has(key)) { skipped += 1; continue; }
         const createdAt = randomTimeInRange(day, SLOT_HOURS[slot.id]);
         if (createdAt > now) continue;
-        const value = randomTemperatureValue(equipment);
+        const value = randomTemperatureValue(equipment, { includeOutOfRange });
         const outOfRange = isOutOfRange(value, equipment);
         existingKeys.add(key);
         ops.push({
@@ -174,6 +173,7 @@ export async function generateDemoTemperatureLogs({ equipmentList, days, userId,
             correctiveNote: outOfRange ? pick(CORRECTIVE_NOTES) : null,
             userId,
             userName,
+            recordedAt: Timestamp.fromDate(createdAt),
             createdAt: Timestamp.fromDate(createdAt),
           },
         });
@@ -198,7 +198,7 @@ export async function generateDemoCleaningLogs({ tasks, days, userId, userName }
   const ops = [];
 
   for (const task of tasks) {
-    const doneDates = (existingByTask.get(task.id) || []).map((l) => toDate(l.createdAt)).filter(Boolean);
+    const doneDates = (existingByTask.get(task.id) || []).map((l) => toDate(l.recordedAt || l.createdAt)).filter(Boolean);
 
     if (task.frequency === "settimanale" || task.frequency === "mensile") {
       const keyFn = task.frequency === "settimanale" ? weekKey : monthKey;
@@ -240,6 +240,7 @@ function makeCleaningOp(task, createdAt, userId, userName) {
       source: DEMO_SOURCE,
       userId,
       userName,
+      recordedAt: Timestamp.fromDate(createdAt),
       createdAt: Timestamp.fromDate(createdAt),
     },
   };

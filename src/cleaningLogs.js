@@ -5,13 +5,14 @@
 // of a log is just absence of a log, never flagged.
 //
 // A completion recorded here normally has no `source` field at all. The
-// one exception is demoData.js (DemoData.jsx, admin-only), which writes
-// `source: "demo"` on the fictitious completions it generates, so they stay
-// distinguishable from real work and excluded from the ASL PDF export.
+// one exception is demoData.js (demo environments only, see env.js), which
+// writes `source: "demo"` so generated completions can be removed in bulk;
+// the field is never shown.
 import {
-  collection, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
+  collection, doc, setDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
 } from "firebase/firestore";
 import { db } from "./firebase-db";
+import { trackWrite } from "./syncStatus";
 
 export const CLEANING_LOGS_COLLECTION = "cleaningLogs";
 
@@ -24,11 +25,11 @@ export function cleaningLogsRef() {
 export function subscribeTodayCleaningLogs(dayStart, onChange, onError) {
   const q = query(
     cleaningLogsRef(),
-    where("createdAt", ">=", Timestamp.fromDate(dayStart)),
-    orderBy("createdAt", "desc")
+    where("recordedAt", ">=", Timestamp.fromDate(dayStart)),
+    orderBy("recordedAt", "desc")
   );
-  return onSnapshot(q, (snap) => {
-    onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  return onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+    onChange(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }), pending: d.metadata.hasPendingWrites })));
   }, onError);
 }
 
@@ -36,11 +37,11 @@ export function subscribeTodayCleaningLogs(dayStart, onChange, onError) {
 // (Report.jsx), same shape as temperatureLogs.js's fetchLogsInRange.
 export async function fetchCleaningLogsInRange({ from, to, zoneId }) {
   const clauses = [
-    where("createdAt", ">=", Timestamp.fromDate(from)),
-    where("createdAt", "<=", Timestamp.fromDate(to)),
+    where("recordedAt", ">=", Timestamp.fromDate(from)),
+    where("recordedAt", "<=", Timestamp.fromDate(to)),
   ];
   if (zoneId) clauses.push(where("zoneId", "==", zoneId));
-  const q = query(cleaningLogsRef(), ...clauses, orderBy("createdAt", "asc"), limit(5000));
+  const q = query(cleaningLogsRef(), ...clauses, orderBy("recordedAt", "asc"), limit(5000));
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
@@ -48,8 +49,10 @@ export async function fetchCleaningLogsInRange({ from, to, zoneId }) {
 // `taskName`/`zoneId` are a snapshot taken at completion time, not a live
 // reference: if a task definition is later renamed or archived, past
 // completions keep reading correctly instead of showing "(untitled)".
-export async function recordCleaningCompletion({ taskId, taskName, zoneId, userId, userName }) {
-  return addDoc(cleaningLogsRef(), {
-    taskId, taskName, zoneId, userId, userName, createdAt: serverTimestamp(),
-  });
+// Not awaited by the caller (works offline, see recordTemperatureLog).
+export function recordCleaningCompletion({ taskId, taskName, zoneId, userId, userName }) {
+  return trackWrite(setDoc(doc(cleaningLogsRef()), {
+    taskId, taskName, zoneId, userId, userName, recordedAt: Timestamp.fromDate(new Date()),
+    createdAt: serverTimestamp(),
+  }));
 }

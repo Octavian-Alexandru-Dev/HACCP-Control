@@ -137,7 +137,7 @@ async function main() {
     await withRetry(() => setDoc(doc(db, "suppliers", id), supplier));
   }
   for (const [id, lot] of Object.entries(SEED_LOTS)) {
-    await withRetry(() => setDoc(doc(db, "lots", id), { ...lot, createdAt: new Date() }));
+    await withRetry(() => setDoc(doc(db, "lots", id), { ...lot, recordedAt: new Date(), createdAt: new Date() }));
   }
   for (const [id, recipe] of Object.entries(SEED_RECIPES)) {
     await withRetry(() => setDoc(doc(db, "recipes", id), recipe));

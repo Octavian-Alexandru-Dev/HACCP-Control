@@ -35,6 +35,10 @@ export default [
     languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: globals.node },
   },
   {
-    ignores: ["dist/**", "node_modules/**", "seed-data/**"],
+    files: ["public/sw.js"],
+    languageOptions: { ecmaVersion: 2022, sourceType: "script", globals: globals.serviceworker },
+  },
+  {
+    ignores: ["dist/**", "dist-prodlike/**", "node_modules/**", "seed-data/**"],
   },
 ];

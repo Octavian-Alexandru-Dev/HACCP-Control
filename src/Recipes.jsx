@@ -78,7 +78,7 @@ export default function Recipes({ onBack }) {
           Schede di produzione
         </SectionTitle>
         {adding && (
-          <RecipeForm onSubmit={async (v) => { await createRecipe(v); setAdding(false); }} onCancel={() => setAdding(false)} />
+          <RecipeForm onSubmit={(v) => { createRecipe(v).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err)); setAdding(false); }} onCancel={() => setAdding(false)} />
         )}
         {recipes.length === 0 && !adding ? (
           <EmptyState icon={ChefHat} title="Nessuna ricetta" message="Crea la prima ricetta per registrare le produzioni e stampare le etichette." />
@@ -87,8 +87,8 @@ export default function Recipes({ onBack }) {
             <RecipeForm
               key={r.id}
               initial={{ name: r.name, ingredientsText: r.ingredients.join("\n"), allergens: r.allergens || [], shelfLifeDays: String(r.shelfLifeDays ?? ""), storage: r.storage || "" }}
-              onSubmit={async (v) => {
-                await updateRecipe(r.id, { ...v, name: v.name.trim(), shelfLifeDays: Number(v.shelfLifeDays) || 0 });
+              onSubmit={(v) => {
+                updateRecipe(r.id, { ...v, name: v.name.trim(), shelfLifeDays: Number(v.shelfLifeDays) || 0 }).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err));
                 setEditingId(null);
               }}
               onCancel={() => setEditingId(null)}

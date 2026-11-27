@@ -5,9 +5,9 @@
 // (Fase 2, see ROADMAP.md) starts writing readings automatically, it writes
 // "sensor" into the same collection with the same shape, and nothing
 // downstream (reports, out-of-range detection) needs to change or migrate
-// old data. A third value, "demo", is written only by demoData.js
-// (DemoData.jsx, admin-only): fabricated readings for populating the app
-// quickly, always excluded from the ASL PDF export (see Report.jsx).
+// old data. A third value, "demo", is written only by demoData.js in a demo
+// environment (DEMO_TOOLS, env.js): never shown anywhere, used only to
+// remove generated readings in bulk.
 //
 // Out-of-range readings are never rejected. The check view only requires a
 // `correctiveNote` before it lets the operator close the form (soft block,
@@ -15,9 +15,10 @@
 // register's whole purpose is to catch equipment problems, and a hidden
 // reading is a hidden problem.
 import {
-  collection, addDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
+  collection, doc, setDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
 } from "firebase/firestore";
 import { db } from "./firebase-db";
+import { trackWrite } from "./syncStatus";
 
 export const TEMPERATURE_LOGS_COLLECTION = "temperatureLogs";
 
@@ -39,11 +40,14 @@ export function temperatureLogsRef() {
 export function subscribeTodayLogs(dayStart, onChange, onError) {
   const q = query(
     temperatureLogsRef(),
-    where("createdAt", ">=", Timestamp.fromDate(dayStart)),
-    orderBy("createdAt", "desc")
+    where("recordedAt", ">=", Timestamp.fromDate(dayStart)),
+    orderBy("recordedAt", "desc")
   );
-  return onSnapshot(q, (snap) => {
-    onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() })));
+  // includeMetadataChanges: a reading saved offline shows up at once
+  // (`pending: true`, estimated time), then flips to synced when the server
+  // confirms it.
+  return onSnapshot(q, { includeMetadataChanges: true }, (snap) => {
+    onChange(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }), pending: d.metadata.hasPendingWrites })));
   }, onError);
 }
 
@@ -54,20 +58,24 @@ export function subscribeTodayLogs(dayStart, onChange, onError) {
 // are given (an equipment always belongs to exactly one zone).
 export async function fetchLogsInRange({ from, to, zoneId, equipmentId }) {
   const clauses = [
-    where("createdAt", ">=", Timestamp.fromDate(from)),
-    where("createdAt", "<=", Timestamp.fromDate(to)),
+    where("recordedAt", ">=", Timestamp.fromDate(from)),
+    where("recordedAt", "<=", Timestamp.fromDate(to)),
   ];
   if (equipmentId) clauses.push(where("equipmentId", "==", equipmentId));
   else if (zoneId) clauses.push(where("zoneId", "==", zoneId));
-  const q = query(temperatureLogsRef(), ...clauses, orderBy("createdAt", "asc"), limit(5000));
+  const q = query(temperatureLogsRef(), ...clauses, orderBy("recordedAt", "asc"), limit(5000));
   const snap = await getDocs(q);
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
 }
 
-export async function recordTemperatureLog({
+// Id generated locally and the write is NOT awaited by the caller: with the
+// offline cache the promise only settles when the server confirms, which in
+// a kitchen without wifi may take hours. The reading is already in the local
+// cache (and on screen); trackWrite counts it for the sync banner.
+export function recordTemperatureLog({
   equipmentId, zoneId, value, slot, outOfRange, correctiveNote, userId, userName,
 }) {
-  return addDoc(temperatureLogsRef(), {
+  return trackWrite(setDoc(doc(temperatureLogsRef()), {
     equipmentId,
     zoneId,
     value,
@@ -77,8 +85,9 @@ export async function recordTemperatureLog({
     correctiveNote: outOfRange ? correctiveNote.trim() : null,
     userId,
     userName,
+    recordedAt: Timestamp.fromDate(new Date()),
     createdAt: serverTimestamp(),
-  });
+  }));
 }
 
 export function startOfDay(date) {

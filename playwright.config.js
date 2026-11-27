@@ -26,17 +26,36 @@ export default defineConfig({
     // gli altri spec, così non interferisce con i test in parallelo.
     { name: "piano", use: { ...devices["Desktop Chrome"] }, testMatch: /piano-haccp\.spec\.js/, dependencies: ["chromium"] },
   ],
-  webServer: {
-    command: "npm run dev",
-    url: "http://localhost:5173",
-    reuseExistingServer: !process.env.CI,
-    timeout: 30_000,
-    env: {
-      VITE_USE_FIREBASE_EMULATOR: "true",
-      VITE_FIREBASE_API_KEY: "demo-key",
-      VITE_FIREBASE_PROJECT_ID: "demo-haccp-test",
-      VITE_CLOUDINARY_CLOUD_NAME: "",
-      VITE_CLOUDINARY_UPLOAD_PRESET: "",
+  webServer: [
+    {
+      command: "npm run dev",
+      url: "http://localhost:5173",
+      reuseExistingServer: !process.env.CI,
+      timeout: 30_000,
+      env: {
+        VITE_USE_FIREBASE_EMULATOR: "true",
+        VITE_DEMO_MODE: "true",
+        VITE_FIREBASE_API_KEY: "demo-key",
+        VITE_FIREBASE_PROJECT_ID: "demo-haccp-test",
+        VITE_CLOUDINARY_CLOUD_NAME: "",
+        VITE_CLOUDINARY_UPLOAD_PRESET: "",
+      },
     },
-  },
+    // Build "di produzione" (senza VITE_DEMO_MODE, con service worker)
+    // servita da vite preview, sempre contro l'emulatore: la usa
+    // tests/production-build.spec.js.
+    {
+      command: "vite build --outDir dist-prodlike --emptyOutDir && vite preview --outDir dist-prodlike --port 4174 --strictPort",
+      url: "http://localhost:4174",
+      reuseExistingServer: false,
+      timeout: 90_000,
+      env: {
+        VITE_USE_FIREBASE_EMULATOR: "true",
+        VITE_FIREBASE_API_KEY: "demo-key",
+        VITE_FIREBASE_PROJECT_ID: "demo-haccp-test",
+        VITE_CLOUDINARY_CLOUD_NAME: "",
+        VITE_CLOUDINARY_UPLOAD_PRESET: "",
+      },
+    },
+  ],
 });

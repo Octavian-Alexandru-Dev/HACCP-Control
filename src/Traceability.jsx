@@ -11,7 +11,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { Search, Tag, PackageX, PackageCheck, ArrowLeft, Boxes } from "lucide-react";
 import {
   TopBar, TextInput, SecondaryButton, EmptyState, StatusPill, Chip, ChipRow, SectionTitle,
-  formatDateTime, STATUS, TYPE, SPACE,
+  formatDateTime, measuredAt, STATUS, TYPE, SPACE,
 } from "./shared";
 import { useStaffSession } from "./staff-shared";
 import { subscribeLots, searchLots, lotsUsing, expiryState, daysToExpiry, setLotStatus, LOT_STATUSES } from "./lots";
@@ -80,7 +80,7 @@ function LotDetail({ lot, lots, suppliers, session, onBack, onOpen, warningDays 
           {supplier && <span><span style={{ color: "var(--ink-soft)" }}>Fornitore:</span> {supplier.name}</span>}
           <span><span style={{ color: "var(--ink-soft)" }}>Scadenza:</span> {lot.expiry ? fmtDate(lot.expiry) : "—"}</span>
           {lot.quantity && <span><span style={{ color: "var(--ink-soft)" }}>Quantità:</span> {lot.quantity}</span>}
-          <span><span style={{ color: "var(--ink-soft)" }}>Registrato:</span> {formatDateTime(lot.createdAt)} · {lot.userName}</span>
+          <span><span style={{ color: "var(--ink-soft)" }}>Registrato:</span> {formatDateTime(measuredAt(lot))} · {lot.userName}</span>
           {lot.statusBy && <span><span style={{ color: "var(--ink-soft)" }}>Chiuso da:</span> {lot.statusBy}</span>}
         </div>
         {lot.allergens?.length > 0 && (

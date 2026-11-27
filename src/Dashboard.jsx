@@ -20,7 +20,7 @@ import {
   Thermometer, SprayCan, ChevronRight, LogOut, CheckCircle2, Circle, CircleDot, AlertTriangle, CalendarClock,
   ClipboardCheck, Activity, Gauge, Boxes, BookText, Upload,
 } from "lucide-react";
-import { Logo, StatusPill, STATUS, TYPE, SPACE, useWide, formatTime, toDate, formatDate } from "./shared";
+import { Logo, StatusPill, STATUS, TYPE, SPACE, useWide, formatTime, toDate, formatDate, measuredAt } from "./shared";
 import { staffLogout } from "./staff-shared";
 import { registerIcon } from "./icons";
 import { allRegisters, displayValue } from "./registers";
@@ -207,9 +207,9 @@ function recentActivity({ tempLogs, cleaningLogs, entries, equipment, customDefs
   const eqName = (id) => equipment.find((e) => e.id === id)?.name || "Apparecchio";
   const regLabel = (id) => (id === "produzione" ? "Produzione" : allRegisters(customDefs).find((r) => r.id === id)?.label || id);
   const items = [
-    ...tempLogs.map((l) => ({ id: `t-${l.id}`, at: l.createdAt, user: l.userName, text: `${eqName(l.equipmentId)}: ${String(l.value).replace(".", ",")} °C`, bad: l.outOfRange, icon: Thermometer })),
-    ...cleaningLogs.map((l) => ({ id: `c-${l.id}`, at: l.createdAt, user: l.userName, text: l.taskName, bad: false, icon: SprayCan })),
-    ...entries.map((e) => ({ id: `e-${e.id}`, at: e.createdAt, user: e.userName, text: `${regLabel(e.registerType)}${e.values?.product ? `: ${e.values.product}` : ""}`, bad: e.nonConforming, icon: iconFor(e.registerType, customDefs) })),
+    ...tempLogs.map((l) => ({ id: `t-${l.id}`, at: measuredAt(l), user: l.userName, text: `${eqName(l.equipmentId)}: ${String(l.value).replace(".", ",")} °C`, bad: l.outOfRange, icon: Thermometer })),
+    ...cleaningLogs.map((l) => ({ id: `c-${l.id}`, at: measuredAt(l), user: l.userName, text: l.taskName, bad: false, icon: SprayCan })),
+    ...entries.map((e) => ({ id: `e-${e.id}`, at: measuredAt(e), user: e.userName, text: `${regLabel(e.registerType)}${e.values?.product ? `: ${e.values.product}` : ""}`, bad: e.nonConforming, icon: iconFor(e.registerType, customDefs) })),
   ];
   return items.sort((a, b) => (toDate(b.at) || new Date()) - (toDate(a.at) || new Date())).slice(0, 8);
 }

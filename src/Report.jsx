@@ -96,13 +96,12 @@ export default function Report({ onBack, planDoc = null }) {
       // I registri a modulo non hanno zona/apparecchio: il filtro per zona
       // vale solo per temperature e pulizie, il periodo vale per tutti.
       const registerEntries = registerTypes.length > 0
-        ? (await fetchEntriesInRange({ from: fromDate, to: toDate, registerTypes })).filter((e) => e.source !== "demo")
+        ? await fetchEntriesInRange({ from: fromDate, to: toDate, registerTypes })
         : [];
-      // Mai dati fittizi (source: "demo", vedi demoData.js) in un documento
-      // pensato per un'ispezione ASL, anche se generati nello stesso
-      // intervallo di date richiesto qui.
-      const temperatureLogs = temperatureLogsRaw.filter((l) => l.source !== "demo");
-      const cleaningLogs = cleaningLogsRaw.filter((l) => l.source !== "demo");
+      // Nessuna distinzione tra voci inserite a mano e generate in un
+      // ambiente di demo: il PDF è quello che il cliente vedrà davvero.
+      const temperatureLogs = temperatureLogsRaw;
+      const cleaningLogs = cleaningLogsRaw;
 
       const allUserIds = [...temperatureLogs, ...cleaningLogs, ...registerEntries].map((l) => l.userId).filter(Boolean);
       const signatures = await fetchSignatures(allUserIds);

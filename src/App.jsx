@@ -26,6 +26,8 @@ import { registerIcon } from "./icons";
 import { subscribeModules, isModuleEnabled } from "./settings";
 import { usePlanDoc, planCustomRegisters } from "./plan";
 import { MOMENT_TO_SLOT } from "./schedule";
+import { DEMO_TOOLS } from "./env";
+import SyncBanner from "./SyncBanner.jsx";
 
 const Dashboard = lazy(() => import("./Dashboard.jsx"));
 const TemperatureCheck = lazy(() => import("./TemperatureCheck.jsx"));
@@ -100,7 +102,7 @@ function AppShell() {
         canAdmin && { key: "anagrafica", label: "Anagrafica", icon: ShieldCheck, area: "anagrafica" },
         canAdmin && { key: "ricette", label: "Ricette", icon: BookMarked, area: "ricette" },
         canAdmin && { key: "report", label: "Esporta report", icon: FileDown, area: "report" },
-        canAdmin && { key: "demo", label: "Dati demo", icon: Sparkles, area: "demo" },
+        canAdmin && DEMO_TOOLS && { key: "demo", label: "Dati demo", icon: Sparkles, area: "demo" },
         canOperate && { key: "guida", label: "Guida HACCP", icon: BookOpen, area: "guida" },
         ready && { key: "profilo", label: "Profilo", icon: UserCircle, area: "profilo" },
       ].filter(Boolean),
@@ -133,6 +135,7 @@ function AppShell() {
 
   return (
     <Suspense fallback={<StaffLoadingScreen />}>
+      <SyncBanner />
       {(() => {
         switch (area) {
           case "temperature": return canOperate ? <TemperatureCheck key={moment || "-"} initialSlot={moment ? MOMENT_TO_SLOT[moment] : null} onBack={onBack} /> : dashboard;
@@ -145,7 +148,7 @@ function AppShell() {
           case "anagrafica": return canAdmin ? <Admin onBack={onBack} planDoc={planDoc} focusPlan={tab === "piano"} /> : dashboard;
           case "ricette": return canAdmin ? <Recipes onBack={onBack} /> : dashboard;
           case "report": return canAdmin ? <Report onBack={onBack} planDoc={planDoc} /> : dashboard;
-          case "demo": return canAdmin ? <DemoData onBack={onBack} /> : dashboard;
+          case "demo": return canAdmin && DEMO_TOOLS ? <DemoData onBack={onBack} /> : dashboard;
           case "profilo": return <Profile onBack={onBack} />;
           default: return dashboard;
         }

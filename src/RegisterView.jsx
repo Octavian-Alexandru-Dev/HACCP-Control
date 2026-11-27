@@ -11,7 +11,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { AlertTriangle, Check, Save, Lock, BookText } from "lucide-react";
 import {
   TopBar, Field, TextInput, TextArea, Select, PrimaryButton, SecondaryButton, EmptyState, StatusPill, SectionTitle, ErrorLine,
-  formatDateTime, STATUS, TYPE, SPACE,
+  formatDateTime, measuredAt, STATUS, TYPE, SPACE,
 } from "./shared";
 import { useStaffSession } from "./staff-shared";
 import { registerById, initialValues, missingRequired, displayValue } from "./registers";
@@ -172,7 +172,7 @@ function EntryRow({ register, entry, suppliers, session }) {
   return (
     <div className="hc-card hc-fade-in" style={{ padding: SPACE.md, marginBottom: SPACE.sm }} data-testid="register-entry">
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: SPACE.sm, marginBottom: 6, flexWrap: "wrap" }}>
-        <span style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>{formatDateTime(entry.createdAt)} · {entry.userName}</span>
+        <span style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>{formatDateTime(measuredAt(entry))} · {entry.userName}</span>
         <div style={{ display: "flex", gap: 6 }}>
           {register.statusField && (
             <StatusPill color={isOpenNc ? STATUS.waiting : STATUS.ok}>{isOpenNc ? "Aperta" : "Chiusa"}</StatusPill>

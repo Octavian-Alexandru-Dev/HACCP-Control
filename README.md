@@ -66,8 +66,8 @@ linguaggio visivo, ma deploy e progetto Firebase separati (vedi
 | **Report PDF** | Qualsiasi periodo, filtro zona/apparecchio, scelta dei registri, firma dell'operatore | tutti |
 | **Guida HACCP** | Risposte rapide su limiti, tempi, allergeni, documenti; ricerca istantanea, offline | tutti |
 | **Anagrafica** | Zone, apparecchiature, mansioni di pulizia, fornitori, moduli attivi, backup JSON | tutti |
-| **Offline** | Cache persistente: si compila senza rete, si sincronizza al ritorno | tutti |
-| **Dati demo** | Genera e rimuove in blocco dati fittizi per demo e test (mai nei PDF) | tutti |
+| **Offline** | Si registra senza rete, indicatore di sincronizzazione, invio automatico, app apribile offline, ora di rilevazione distinta dall'ora di ricezione | tutti |
+| **Dati demo** (solo ambiente di demo) | Locali e frigoriferi personalizzabili, letture sempre nel range, identiche a quelle reali anche nei PDF, rimozione in blocco | — |
 
 ---
 
@@ -319,19 +319,59 @@ dati all'esterno e non sostituisce il manuale di autocontrollo del locale.
 Nome, ruolo e **firma** (immagine PNG caricata su Cloudinary) usata nei
 report.
 
-### Dati demo (admin)
+### Dati demo (admin, solo ambiente di demo)
 
-Genera in un tap letture di temperatura e pulizie **fittizie ma plausibili**
-(valori vicini al centro del range, qualche fuori range con nota) su un
-periodo scelto, per demo e test. Le voci sono marcate `source: "demo"`,
-non finiscono mai nei PDF e si rimuovono in blocco.
+Per preparare in pochi minuti un'app "piena" da presentare al cliente,
+**identica alla versione finale**:
 
-### Offline
+1. **Locali e frigoriferi** si aggiungono, rinominano, modificano (range
+   min/max) ed eliminano direttamente dalla schermata, con conferma prima
+   di eliminare;
+2. si scelgono **periodo** (oggi → ultimi 3 mesi) e **apparecchi da
+   includere**, e si generano le letture: **sempre dentro il range di ogni
+   apparecchio**, addensate verso il centro come un frigo che lavora bene.
+   I fuori range, con la loro azione correttiva, compaiono solo attivando
+   l'opzione apposita. Le pulizie seguono la frequenza di ogni mansione;
+3. le voci generate sono **indistinguibili da quelle inserite a mano** in
+   ogni schermata, negli indicatori e nei **PDF esportati**. Si rimuovono
+   in blocco quando servono dati puliti.
 
-Firestore con **cache locale persistente**: una registrazione fatta con la
-rete instabile in cucina non va persa e si sincronizza da sola. Gli id dei
-documenti sono generati in locale, così i moduli non restano mai bloccati
-ad aspettare il server.
+La sezione esiste **solo in un ambiente di demo** (`VITE_DEMO_MODE=true`:
+`npm run dev:local`, i test E2E, oppure un deploy dedicato con un
+progetto Firebase di demo). In una build senza quel flag, cioè la
+produzione del locale, non compare né in navigazione né via URL. Così
+letture inventate non possono mai finire nei registri che si mostrano
+all'ASL. Internamente le voci generate portano `source: "demo"` solo per
+la rimozione in blocco; il campo non viene mai mostrato.
+
+### Offline e sincronizzazione
+
+Pensato per il tablet in cucina con il wifi che va e viene:
+
+- **Le registrazioni non aspettano mai il server.** Temperature, pulizie,
+  registri, produzioni e anagrafiche si salvano subito nella cache
+  persistente del dispositivo (IndexedDB) e il modulo si svuota. Senza
+  rete la voce compare comunque in elenco, con la nota "in attesa di
+  invio".
+- **Indicatore di sincronizzazione** sempre visibile quando serve, con
+  testo esplicito:
+  - "Offline · 2 registrazioni salvate sul dispositivo, verranno inviate
+    al ritorno della connessione";
+  - "Sincronizzazione in corso…";
+  - "Tutte le registrazioni sono sincronizzate".
+- **Invio automatico** al ritorno della rete, anche dopo aver chiuso e
+  riaperto l'app nel frattempo.
+- **L'app si apre anche senza rete**: un service worker (`public/sw.js`,
+  solo nella build di produzione) tiene in cache l'interfaccia, mentre i
+  dati arrivano dalla cache di Firestore.
+- **Ora di rilevazione e ora di ricezione**:
+  - ogni voce salva `recordedAt` (orologio del dispositivo: quando
+    l'operatore ha misurato) e `createdAt` (ora del server: quando il dato
+    è arrivato);
+  - schermate, calendario e report usano l'ora di rilevazione, quindi una
+    lettura fatta alle 8:00 senza rete resta delle 8:00;
+  - se il dato è arrivato al server più di 10 minuti dopo, il PDF lo
+    dichiara ("inviata il 27/11/2026 alle 14:05").
 
 ---
 
@@ -414,7 +454,7 @@ Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
 | `staff/{uid}` | `name`, `role` (`admin` / `operatore`), `signatureUrl` |
 | `zones` | `name`, `order` |
 | `equipment` | `name`, `zoneId`, `tMin`, `tMax`, `active` |
-| `temperatureLogs` | `equipmentId`, `zoneId`, `value`, `slot`, `outOfRange`, `correctiveNote`, `source` (`manual` / `sensor` / `demo`), `userId`, `userName`, `createdAt` |
+| `temperatureLogs` | `equipmentId`, `zoneId`, `value`, `slot`, `outOfRange`, `correctiveNote`, `source` (`manual` / `sensor` / `demo`), `userId`, `userName`, `recordedAt` (ora di rilevazione, dispositivo), `createdAt` (ora di ricezione, server) |
 | `cleaningTasks` | `name`, `zoneId`, `frequency`, `product`, `dwellTime`, `ppe`, `active` |
 | `cleaningLogs` | `taskId`, `taskName`, `zoneId`, `userId`, `userName`, `createdAt` (`source: "demo"` solo per i dati demo) |
 | `registerEntries` | `registerType` (id in `registers.js`, oppure `produzione`), `values` (campi del modulo), `nonConforming`, `reasons[]`, `correctiveNote`, `lotId`, `source`, `userId`, `userName`, `createdAt`; per le non conformità anche `closedBy`, `closedAt` |
@@ -492,7 +532,7 @@ Per collegarsi a un progetto Firebase reale: copia `.env.example` in
 | Comando | Cosa fa |
 |---|---|
 | `npm run dev` | dev server contro il progetto Firebase di `.env` |
-| `npm run dev:local` | emulatore + seed + dev server, senza `.env` |
+| `npm run dev:local` | emulatore + seed + dev server in ambiente di demo, senza `.env` |
 | `npm run build` | build di produzione in `dist/` |
 | `npm run lint` | ESLint |
 | `npm run test:e2e` | suite Playwright completa (avvia, popola e spegne l'emulatore) |
@@ -502,22 +542,25 @@ Per collegarsi a un progetto Firebase reale: copia `.env.example` in
 
 ## Test
 
-28 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
-progetto reale:
+33 test E2E Playwright, eseguiti contro l'emulatore e mai contro un
+progetto reale. Ogni funzionalità e ogni correzione arriva con il suo test
+di contratto:
 
 | Spec | Copre |
 |---|---|
 | `dashboard` | controlli di base, indicatori, gruppi per momento, nessun linguaggio punitivo, scadenze, azioni rapide, navigazione; telefono senza scorrimento laterale e righe ≥ 48px |
 | `piano-haccp` (progetto Playwright separato, gira da solo dopo gli altri) | file non valido → errori e nulla importato; importazione → anagrafiche create → intestazione e calendario in dashboard → controllo del manuale con istruzioni e CCP → regola di non conformità del registro personalizzato → "Fatto" → limiti del manuale applicati → Piano HACCP consultabile → rimozione |
 | `auth-login` | login, errori, account senza ruolo |
-| `admin-anagrafica` | zona + apparecchio |
+| `offline` | temperatura registrata senza rete: campo svuotato, voce "in attesa di invio", avviso offline, sincronizzazione al ritorno della rete, dato presente dopo un ricaricamento |
+| `production-build` (build di produzione servita da `vite preview`) | niente "Dati demo" né in navigazione né via URL; l'app si riapre offline grazie al service worker e lo segnala |
+| `admin-anagrafica` | zona + apparecchio; eliminazione con conferma (annulla / conferma) di apparecchio e locale |
 | `temperature-check` | lettura in range, fuori range con nota obbligatoria |
 | `cleaning-plan` | prodotto/posa/DPI, "Fatto", nessun linguaggio di ritardo |
 | `registers` | cottura conforme, non conforme con azione correttiva e filtro, campi obbligatori, non conformità aperta → avviso in dashboard → chiusura |
 | `traceability` | accettazione → lotto ricercabile con fornitore, merce respinta fuori magazzino, ricerca per fornitore e nessun risultato, avviso scadenze → filtro, produzione FEFO → storico → etichetta con allergeni → tracciabilità a valle e a monte |
 | `admin-modules` | fornitore → accettazione, ricetta con validazione e allergeni → produzioni, moduli on/off in dashboard, backup JSON, PDF con registri a modulo, guida |
-| `report-export` | PDF con temperature, pulizie e firma |
-| `demo-data` | generazione e rimozione in blocco dei dati demo |
+| `report-export` | PDF con temperature, pulizie e firma; ora di rilevazione con dicitura "inviata …" per i dati arrivati in ritardo |
+| `demo-data` | locale e frigo creati, rinominati e modificati dalla schermata demo; generazione solo sugli apparecchi scelti; tutte le letture nel range; PDF filtrato con tutte le letture generate, "Regolare" e nessuna traccia di "demo"; rimozione in blocco; eliminazione del frigo; pulizie e opzione fuori range |
 
 Regole di contract testing del repo: [CLAUDE.md](./CLAUDE.md).
 

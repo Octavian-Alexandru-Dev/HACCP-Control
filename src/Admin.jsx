@@ -60,15 +60,15 @@ function ZoneRow({ zone, equipmentCount, onRename, onDelete }) {
   );
 }
 
-function ZonesPanel({ zones, equipmentList }) {
+export function ZonesPanel({ zones, equipmentList }) {
   const [newZoneName, setNewZoneName] = useState("");
 
-  const addZone = async (e) => {
+  const addZone = (e) => {
     e.preventDefault();
     const trimmed = newZoneName.trim();
     if (!trimmed) return;
     const maxOrder = zones.reduce((max, z) => Math.max(max, z.order ?? 0), -1);
-    await createZone({ name: trimmed, order: maxOrder + 1 });
+    createZone({ name: trimmed, order: maxOrder + 1 }).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err));
     setNewZoneName("");
   };
 
@@ -85,7 +85,7 @@ function ZonesPanel({ zones, equipmentList }) {
               zone={zone}
               equipmentCount={equipmentByZone(equipmentList, zone.id).length}
               onRename={(name) => renameZone(zone.id, name)}
-              onDelete={() => deleteZone(zone.id)}
+              onDelete={() => { if (window.confirm(`Eliminare il locale "${zone.name}"?`)) deleteZone(zone.id); }}
             />
           ))}
         </div>
@@ -153,16 +153,16 @@ function EquipmentRow({ equipment, zoneName, onEdit, onToggleActive, onDelete })
           {zoneName} · {equipment.tMin}° / {equipment.tMax}°C{equipment.active === false ? " · disattivato" : ""}
         </div>
       </div>
-      <IconButton onClick={onEdit} aria-label="Modifica"><Pencil size={14} /></IconButton>
+      <IconButton onClick={onEdit} aria-label={`Modifica ${equipment.name}`}><Pencil size={14} /></IconButton>
       <SecondaryButton onClick={onToggleActive} style={{ padding: "6px 10px", fontSize: TYPE.small }}>
         {equipment.active === false ? "Riattiva" : "Disattiva"}
       </SecondaryButton>
-      <IconButton onClick={onDelete} aria-label="Elimina apparecchio"><Trash2 size={14} /></IconButton>
+      <IconButton onClick={onDelete} aria-label={`Elimina ${equipment.name}`}><Trash2 size={14} /></IconButton>
     </div>
   );
 }
 
-function EquipmentPanel({ zones, equipmentList }) {
+export function EquipmentPanel({ zones, equipmentList }) {
   const [adding, setAdding] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const zoneName = (zoneId) => zones.find((z) => z.id === zoneId)?.name || "Zona eliminata";
@@ -181,7 +181,7 @@ function EquipmentPanel({ zones, equipmentList }) {
       {adding && (
         <EquipmentForm
           zones={zones}
-          onSubmit={async (values) => { await createEquipment(values); setAdding(false); }}
+          onSubmit={(values) => { createEquipment(values).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err)); setAdding(false); }}
           onCancel={() => setAdding(false)}
         />
       )}
@@ -196,7 +196,7 @@ function EquipmentPanel({ zones, equipmentList }) {
                 key={equipment.id}
                 zones={zones}
                 initial={{ name: equipment.name, zoneId: equipment.zoneId, tMin: String(equipment.tMin), tMax: String(equipment.tMax) }}
-                onSubmit={async (values) => { await updateEquipment(equipment.id, values); setEditingId(null); }}
+                onSubmit={(values) => { updateEquipment(equipment.id, values).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err)); setEditingId(null); }}
                 onCancel={() => setEditingId(null)}
               />
             ) : (
@@ -206,7 +206,11 @@ function EquipmentPanel({ zones, equipmentList }) {
                 zoneName={zoneName(equipment.zoneId)}
                 onEdit={() => setEditingId(equipment.id)}
                 onToggleActive={() => setEquipmentActive(equipment.id, equipment.active === false)}
-                onDelete={() => deleteEquipment(equipment.id)}
+                onDelete={() => {
+                  // Le letture già registrate restano nei report; per tenerlo
+                  // nello storico senza più rilevarlo c'è "Disattiva".
+                  if (window.confirm(`Eliminare "${equipment.name}"? Le letture già registrate restano. Per smettere solo di rilevarlo usa "Disattiva".`)) deleteEquipment(equipment.id);
+                }}
               />
             )
           ))}
@@ -301,7 +305,7 @@ function CleaningTasksPanel({ zones, tasks }) {
       {adding && (
         <CleaningTaskForm
           zones={zones}
-          onSubmit={async (values) => { await createCleaningTask(values); setAdding(false); }}
+          onSubmit={(values) => { createCleaningTask(values).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err)); setAdding(false); }}
           onCancel={() => setAdding(false)}
         />
       )}
@@ -316,7 +320,7 @@ function CleaningTasksPanel({ zones, tasks }) {
                 key={task.id}
                 zones={zones}
                 initial={task}
-                onSubmit={async (values) => { await updateCleaningTask(task.id, values); setEditingId(null); }}
+                onSubmit={(values) => { updateCleaningTask(task.id, values).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err)); setEditingId(null); }}
                 onCancel={() => setEditingId(null)}
               />
             ) : (
@@ -381,15 +385,15 @@ function SuppliersPanel({ suppliers }) {
         <span className="hc-display" style={{ fontSize: TYPE.lead + 1 }}>Fornitori</span>
         {!adding && <SecondaryButton onClick={() => setAdding(true)}><Plus size={15} /> Nuovo fornitore</SecondaryButton>}
       </div>
-      {adding && <SupplierForm onSubmit={async (v) => { await createSupplier(v); setAdding(false); }} onCancel={() => setAdding(false)} />}
+      {adding && <SupplierForm onSubmit={(v) => { createSupplier(v).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err)); setAdding(false); }} onCancel={() => setAdding(false)} />}
       {suppliers.length === 0 && !adding ? (
         <EmptyState title="Nessun fornitore" message="Servono per l'Accettazione merce e la tracciabilità dei lotti." />
       ) : (
         <div style={{ display: "flex", flexDirection: "column", gap: 2 }}>
           {suppliers.map((s) => (
             editingId === s.id ? (
-              <SupplierForm key={s.id} initial={{ ...EMPTY_SUPPLIER_FORM, ...s }} onSubmit={async (v) => {
-                await updateSupplier(s.id, { name: v.name.trim(), vat: v.vat, phone: v.phone, email: v.email, products: v.products });
+              <SupplierForm key={s.id} initial={{ ...EMPTY_SUPPLIER_FORM, ...s }} onSubmit={(v) => {
+                updateSupplier(s.id, { name: v.name.trim(), vat: v.vat, phone: v.phone, email: v.email, products: v.products }).catch((err) => console.error("[anagrafica] Salvataggio non riuscito:", err));
                 setEditingId(null);
               }} onCancel={() => setEditingId(null)} />
             ) : (

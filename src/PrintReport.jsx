@@ -9,7 +9,21 @@
 // data/ora restano sempre quelle reali di inserimento (Timestamp Firestore,
 // non modificabili da questa schermata).
 import React, { useState, useEffect } from "react";
-import { formatDate, formatTime, formatTemperature } from "./shared";
+import { formatDate, formatTime, formatTemperature, measuredAt, toDate } from "./shared";
+
+// Ora della rilevazione; se il dato è arrivato al server molto dopo (es.
+// registrato senza rete), lo si dichiara: "inviata il … alle …".
+function TimeCell({ record }) {
+  const measured = toDate(measuredAt(record));
+  const received = toDate(record.createdAt);
+  const late = measured && received && Math.abs(received - measured) > 10 * 60 * 1000;
+  return (
+    <td>
+      {formatTime(measured)}
+      {late && <div className="hc-print-received">inviata {formatDate(received)} {formatTime(received)}</div>}
+    </td>
+  );
+}
 import { registerById, displayValue } from "./registers";
 
 const REGISTER_LABELS = { produzione: "Produzioni" };
@@ -46,8 +60,8 @@ function RegisterTable({ type, entries, suppliers, signatures, customDefs }) {
           <tbody>
             {entries.map((e) => (
               <tr key={e.id} className={e.nonConforming ? "hc-print-row-alert" : ""}>
-                <td>{formatDate(e.createdAt)}</td>
-                <td>{formatTime(e.createdAt)}</td>
+                <td>{formatDate(measuredAt(e))}</td>
+                <TimeCell record={e} />
                 {columns.map((c) => <td key={c.key}>{c.render(e.values || {})}</td>)}
                 {register && <td>{e.nonConforming ? `Non conforme: ${(e.reasons || []).join(", ")}. Azione: ${e.correctiveNote}` : "Conforme"}</td>}
                 <td>{e.userName}</td>
@@ -89,8 +103,8 @@ function TemperatureTable({ logs, signatures }) {
           <tbody>
             {logs.map((log) => (
               <tr key={log.id} className={log.outOfRange ? "hc-print-row-alert" : ""}>
-                <td>{formatDate(log.createdAt)}</td>
-                <td>{formatTime(log.createdAt)}</td>
+                <td>{formatDate(measuredAt(log))}</td>
+                <TimeCell record={log} />
                 <td>{log.zoneName}</td>
                 <td>{log.equipmentName}</td>
                 <td>{formatTemperature(log.value)}</td>
@@ -124,8 +138,8 @@ function CleaningTable({ logs, signatures }) {
           <tbody>
             {logs.map((log) => (
               <tr key={log.id}>
-                <td>{formatDate(log.createdAt)}</td>
-                <td>{formatTime(log.createdAt)}</td>
+                <td>{formatDate(measuredAt(log))}</td>
+                <TimeCell record={log} />
                 <td>{log.zoneName}</td>
                 <td>{log.taskName}</td>
                 <td>{log.userName}</td>
@@ -219,6 +233,7 @@ function PrintStyle() {
       .hc-print-meta { font-size: 12px; color: #5B6660; margin-top: 2px; }
       .hc-print-section { margin-bottom: 28px; }
       .hc-print-section h2 { font-size: 15px; font-weight: 700; margin: 0 0 8px; }
+      .hc-print-received { font-size: 9px; color: #777; }
       .hc-print-empty { font-size: 12px; color: #5B6660; }
       table { width: 100%; border-collapse: collapse; font-size: 11px; }
       th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #ddd; vertical-align: middle; }

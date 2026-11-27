@@ -13,7 +13,7 @@ export function labelFromLot(lot) {
   return {
     code: lot.code, product: lot.product, expiry: lot.expiry, quantity: lot.quantity, ingredients: lot.ingredients || [],
     allergens: lot.allergens || [], storage: lot.storage || "",
-    producedAt: lot.createdAt?.toDate ? lot.createdAt.toDate().toISOString() : new Date().toISOString(),
+    producedAt: (lot.recordedAt || lot.createdAt)?.toDate ? (lot.recordedAt || lot.createdAt).toDate().toISOString() : new Date().toISOString(),
     userName: lot.userName || "",
   };
 }

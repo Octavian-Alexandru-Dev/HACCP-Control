@@ -53,3 +53,19 @@ export const deleteTestLotsByProduct = (product) => deleteWhere("lots", "product
 export const deleteTestSupplierByName = (name) => deleteWhere("suppliers", "name", name);
 export const deleteTestRecipeByName = (name) => deleteWhere("recipes", "name", name);
 export const deleteTestRegisterEntriesByType = (type) => deleteWhere("registerEntries", "registerType", type);
+
+// Scrive una lettura "arrivata in ritardo" al server (rilevata offline):
+// recordedAt nel passato, createdAt all'ora di ricezione. Restituisce l'id
+// per poterla eliminare. Usato da report-export.spec.js.
+export async function writeLateTemperatureLog({ equipmentId, zoneId, value, minutesAgo, userName }) {
+  const { doc, setDoc, deleteDoc, Timestamp, serverTimestamp, collection } = await import("firebase/firestore");
+  await ensureSignedIn();
+  const ref = doc(collection(db, "temperatureLogs"));
+  await setDoc(ref, {
+    equipmentId, zoneId, value, slot: "apertura", source: "manual", outOfRange: false, correctiveNote: null,
+    userId: auth.currentUser.uid, userName,
+    recordedAt: Timestamp.fromDate(new Date(Date.now() - minutesAgo * 60_000)),
+    createdAt: serverTimestamp(),
+  });
+  return () => deleteDoc(ref);
+}

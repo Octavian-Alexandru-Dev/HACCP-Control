@@ -7,7 +7,7 @@ import React, { useState, useEffect, useMemo } from "react";
 import { ChefHat, Tag, Check } from "lucide-react";
 import {
   TopBar, Field, TextInput, Select, PrimaryButton, SecondaryButton, EmptyState, SectionTitle, ErrorLine,
-  formatDateTime, TYPE, SPACE,
+  formatDateTime, measuredAt, TYPE, SPACE,
 } from "./shared";
 import { useStaffSession } from "./staff-shared";
 import { subscribeRecipes, ALLERGENS } from "./recipes";
@@ -135,7 +135,7 @@ export default function Production({ onBack }) {
           <div key={e.id} className="hc-card" style={{ padding: SPACE.md, marginBottom: SPACE.sm }} data-testid="production-entry">
             <div style={{ fontWeight: 700, fontSize: TYPE.body }}>{e.values.product} · lotto {e.values.lot}</div>
             <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>
-              {formatDateTime(e.createdAt)} · {e.userName}{e.values.quantity ? ` · ${e.values.quantity}` : ""}
+              {formatDateTime(measuredAt(e))} · {e.userName}{e.values.quantity ? ` · ${e.values.quantity}` : ""}
               {e.values.expiry ? ` · scad. ${displayValue({ type: "date" }, e.values.expiry)}` : ""}
             </div>
             <div style={{ fontSize: TYPE.small, marginTop: 4 }}>

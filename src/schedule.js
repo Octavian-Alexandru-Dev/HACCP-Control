@@ -41,6 +41,7 @@ function startOfDayLocal(date) {
   return d;
 }
 
+const at = (r) => r.recordedAt || r.createdAt;
 const tsToDate = (v) => (v && typeof v.toDate === "function" ? v.toDate() : v ? new Date(v) : new Date());
 
 // Piano minimo quando non c'è un manuale importato: temperature di tutti
@@ -90,7 +91,7 @@ function hintFor(freq) {
 // Registrazioni che "contano" per un controllo in un periodo, dalla più
 // recente.
 function recordsFor(control, { tempLogs, cleaningLogs, entries, equipmentIds }, since) {
-  const after = (r) => r.createdAt == null || tsToDate(r.createdAt) >= since;
+  const after = (r) => at(r) == null || tsToDate(at(r)) >= since;
   if (control.register === "temperature") {
     return tempLogs.filter((l) => after(l) && equipmentIds.includes(l.equipmentId));
   }
@@ -131,7 +132,7 @@ export function buildSchedule({ controls, equipment, tempLogs = [], cleaningLogs
 
     const since = freq.type === "giornaliera" ? dayStart : freq.type === "settimanale" ? weekStart : monthStart;
     const records = recordsFor(control, { tempLogs, cleaningLogs, entries, equipmentIds }, since)
-      .sort((a, b) => tsToDate(b.createdAt) - tsToDate(a.createdAt));
+      .sort((a, b) => tsToDate(at(b)) - tsToDate(at(a)));
     const title = control.title || customLabels[control.register] || control.register;
     const base = {
       controlId: control.id, title, register: control.register, instructions: control.instructions || "",
@@ -161,7 +162,7 @@ export function buildSchedule({ controls, equipment, tempLogs = [], cleaningLogs
         bySection[moment || "giornata"].push({
           ...base, key: `${control.id}:${moment || "giornata"}`, moment, period: "giorno",
           doneCount, total, status: doneCount >= total ? "fatto" : doneCount > 0 ? "parziale" : "da-fare",
-          last: last ? { userName: last.userName, at: last.createdAt } : null,
+          last: last ? { userName: last.userName, at: at(last) } : null,
         });
       });
     } else {
@@ -170,7 +171,7 @@ export function buildSchedule({ controls, equipment, tempLogs = [], cleaningLogs
       bySection[section].push({
         ...base, key: `${control.id}:${section}`, moment: null, period: section, hint: hintFor(freq),
         doneCount: done ? 1 : 0, total: 1, status: done ? "fatto" : "da-fare",
-        last: done ? { userName: records[0].userName, at: records[0].createdAt } : null,
+        last: done ? { userName: records[0].userName, at: at(records[0]) } : null,
       });
     }
   }
@@ -189,7 +190,7 @@ export function buildSchedule({ controls, equipment, tempLogs = [], cleaningLogs
 export function complianceRate({ tempLogs = [], entries = [], days = 7, now = new Date() }) {
   const since = startOfDayLocal(now);
   since.setDate(since.getDate() - (days - 1));
-  const inRange = (r) => r.source !== "demo" && tsToDate(r.createdAt) >= since;
+  const inRange = (r) => tsToDate(at(r)) >= since;
   const t = tempLogs.filter(inRange);
   const e = entries.filter(inRange).filter((x) => x.registerType !== "produzione");
   const total = t.length + e.length;

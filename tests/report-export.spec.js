@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_ADMIN, EQUIPMENT_FRIGO_CARNI, CLEANING_TASK_BANCO } from "./test-env";
+import { writeLateTemperatureLog } from "./firestore-cleanup";
 
 // L'account admin può anche operare (vedi App.jsx, canOperate include il
 // ruolo admin): un solo login basta per registrare una lettura, segnare una
@@ -36,4 +37,27 @@ test("genera un report PDF con le voci registrate nel periodo", async ({ page, c
   // stesso run in parallelo, quindi nel periodo può comparire più volte.
   await expect(popup.getByText(CLEANING_TASK_BANCO).first()).toBeVisible();
   await expect(popup.getByText("Admin di test").first()).toBeVisible();
+});
+
+// Una lettura fatta offline e arrivata al server molto dopo: nel PDF l'ora
+// è quella della rilevazione, con la dicitura "inviata …" (PrintReport.jsx,
+// TimeCell). Quelle arrivate subito non hanno la dicitura.
+test("report PDF: ora di rilevazione e dicitura \"inviata\" per i dati sincronizzati in ritardo", async ({ page, context }) => {
+  const late = (5 + (RUN_ID % 9) / 10).toFixed(1); // fuori dai valori degli altri test
+  const remove = await writeLateTemperatureLog({ equipmentId: "eq-freezer", zoneId: "zone-cucina", value: -20 - Number(late) / 10, minutesAgo: 45, userName: "Admin di test" });
+  try {
+    await page.goto("/?sezione=report");
+    await staffLogin(page, TEST_ADMIN);
+    await page.getByLabel(/^zona$/i).selectOption({ label: "Cucina" });
+    await page.getByLabel(/^apparecchio$/i).selectOption({ label: "Freezer" });
+    const popupPromise = context.waitForEvent("page");
+    await page.getByRole("button", { name: /genera pdf/i }).click();
+    const popup = await popupPromise;
+    const value = (-20 - Number(late) / 10).toFixed(1).replace(".", ",");
+    const row = popup.getByRole("row").filter({ hasText: `${value} °C` });
+    await expect(row).toBeVisible({ timeout: 10_000 });
+    await expect(row).toContainText(/inviata \d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/);
+  } finally {
+    await remove();
+  }
 });

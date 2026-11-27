@@ -15,3 +15,11 @@ ReactDOM.createRoot(document.getElementById("root")).render(
     <App />
   </React.StrictMode>
 );
+
+// Service worker (public/sw.js): l'app si apre anche offline. Solo nella
+// build di produzione: in sviluppo intralcerebbe il ricaricamento a caldo.
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/sw.js").catch((err) => console.error("[sw] Registrazione non riuscita:", err));
+  });
+}

@@ -1,13 +1,19 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_ADMIN } from "./test-env";
-import { deleteDemoTemperatureLogs, deleteDemoCleaningLogs } from "./firestore-cleanup";
+import {
+  deleteDemoTemperatureLogs, deleteDemoCleaningLogs, deleteTestEquipmentByName, deleteTestZoneByName,
+} from "./firestore-cleanup";
 
-// I messaggi di risultato (DemoData.jsx) hanno forma "Creata 1 lettura." /
-// "Create 12 letture (3 già presenti, non duplicate)." per le temperature,
-// "Creato 1 completamento." / "Creati 4 completamenti." per le pulizie, ed
-// "Eliminati N record demo." per la rimozione — si legge solo il numero,
-// il resto del testo può cambiare senza rompere il test.
+// Dati demo (DemoData.jsx, solo in ambiente di demo — qui l'emulatore).
+// Contratto: locali e frigoriferi si gestiscono dalla schermata stessa; le
+// letture generate restano SEMPRE nel range di ogni apparecchio; nei PDF
+// sono indistinguibili da quelle inserite a mano; si rimuovono in blocco.
+const RUN_ID = Math.floor(Math.random() * 100000);
+const ZONE = `Cantina ${RUN_ID}`;
+const FRIDGE = `Frigo vini ${RUN_ID}`;
+const FRIDGE_RENAMED = `Frigo vini bianchi ${RUN_ID}`;
+
 async function readCount(page, prefixPattern) {
   const text = await page.locator("body").innerText();
   const match = text.match(prefixPattern);
@@ -15,40 +21,100 @@ async function readCount(page, prefixPattern) {
 }
 
 test.describe("Dati demo (admin)", () => {
+  // Seriali: la pulizia di ogni test rimuove TUTTI i dati demo, quindi due
+  // test di questo file in parallelo si cancellerebbero i dati a vicenda.
+  test.describe.configure({ mode: "serial" });
   test.afterEach(async () => {
-    // Filet net: il test rimuove già i dati demo via UI, ma se un'asserzione
-    // fallisce prima di arrivare a quel passo questo evita residui tra run.
     await deleteDemoTemperatureLogs();
     await deleteDemoCleaningLogs();
+    await deleteTestEquipmentByName(FRIDGE);
+    await deleteTestEquipmentByName(FRIDGE_RENAMED);
+    await deleteTestZoneByName(ZONE);
   });
 
-  test("genera registro temperature e piano di pulizia demo, poi li rimuove tutti", async ({ page }) => {
+  test("locale e frigo dalla schermata demo, letture sempre nel range, PDF identico a quello reale, rimozione in blocco", async ({ page, context }) => {
+    test.setTimeout(60_000);
+    page.on("dialog", (d) => d.accept());
     await page.goto("/?sezione=demo");
     await staffLogin(page, TEST_ADMIN);
-
     await expect(page.getByText(/solo per demo\/test/i)).toBeVisible({ timeout: 10_000 });
 
-    // Una settimana intera invece di "Oggi": garantisce voci generate a
-    // prescindere dall'ora in cui gira il test (le fasce orarie di oggi
-    // potrebbero non essere ancora "passate" — vedi demoData.js).
-    await page.getByLabel(/periodo/i).selectOption({ label: "Ultimi 7 giorni" });
+    // 1. Nuovo locale e nuovo frigo, poi modifica del range e del nome.
+    const anagrafica = page.getByRole("region", { name: "Locali e frigoriferi" });
+    await anagrafica.getByPlaceholder(/nome nuova zona/i).fill(ZONE);
+    await anagrafica.getByRole("button", { name: /aggiungi/i }).click();
+    await expect(anagrafica.getByText(ZONE, { exact: true })).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: /genera registro temperature/i }).click();
-    await expect(page.getByText(/creat[ae]? \d+|già completo/i).first()).toBeVisible({ timeout: 10_000 });
-    const createdTemperature = await readCount(page, /Creat[ae]\s+(\d+)/i);
-    expect(createdTemperature).toBeGreaterThan(0);
+    await anagrafica.getByRole("button", { name: /^nuovo$/i }).click();
+    await anagrafica.getByLabel(/nome apparecchio/i).fill(FRIDGE);
+    await anagrafica.getByLabel(/^zona$/i).selectOption({ label: ZONE });
+    await anagrafica.getByLabel(/temperatura minima/i).fill("8");
+    await anagrafica.getByLabel(/temperatura massima/i).fill("12");
+    await anagrafica.getByRole("button", { name: /^salva$/i }).click();
+    await expect(anagrafica.getByText(`${ZONE} · 8° / 12°C`)).toBeVisible({ timeout: 10_000 });
 
-    await page.getByRole("button", { name: /genera piano di pulizia/i }).click();
-    await expect(page.getByText(/creat[oi]? \d+|già completo/i).first()).toBeVisible({ timeout: 10_000 });
-    const createdCleaning = await readCount(page, /Creat[oi]\s+(\d+)/i);
-    expect(createdCleaning).toBeGreaterThan(0);
+    await anagrafica.getByRole("button", { name: `Modifica ${FRIDGE}` }).click();
+    await anagrafica.getByLabel(/nome apparecchio/i).fill(FRIDGE_RENAMED);
+    await anagrafica.getByLabel(/temperatura minima/i).fill("10");
+    await anagrafica.getByLabel(/temperatura massima/i).fill("14");
+    await anagrafica.getByRole("button", { name: /^salva$/i }).click();
+    await expect(anagrafica.getByText(`${ZONE} · 10° / 14°C`)).toBeVisible({ timeout: 10_000 });
 
+    // 2. Solo il nuovo frigo, una settimana, nessun fuori range.
+    const generation = page.getByRole("region", { name: "Generazione" });
+    await generation.getByLabel(/periodo/i).selectOption({ label: "Ultimi 7 giorni" });
+    const devices = generation.getByRole("group", { name: "Apparecchi da includere" });
+    await expect(devices.getByRole("checkbox", { name: FRIDGE_RENAMED })).toBeChecked();
+    for (const box of await devices.getByRole("checkbox").all()) {
+      if ((await box.getAttribute("aria-label")) !== FRIDGE_RENAMED) await box.uncheck();
+    }
+    await expect(generation.getByRole("checkbox", { name: /fuori range/i })).not.toBeChecked();
+    await generation.getByRole("button", { name: /genera registro temperature \(1 apparecchio\)/i }).click();
+    await expect(generation.getByText(/creat[ae] \d+ lettur/i)).toBeVisible({ timeout: 15_000 });
+    const created = await readCount(page, /Creat[ae]\s+(\d+)/i);
+    expect(created).toBeGreaterThan(0);
+
+    // 3. PDF filtrato sul nuovo frigo: tutte le letture generate, tutte nel
+    // range 10–14 °C, "Regolare", nessuna traccia di "demo".
+    await page.goto("/?sezione=report");
+    await page.getByLabel(/^zona$/i).selectOption({ label: ZONE });
+    await page.getByLabel(/^apparecchio$/i).selectOption({ label: FRIDGE_RENAMED });
+    const popupPromise = context.waitForEvent("page");
+    await page.getByRole("button", { name: /genera pdf/i }).click();
+    const popup = await popupPromise;
+    await expect(popup.getByText("Report HACCP")).toBeVisible({ timeout: 10_000 });
+    const rows = popup.getByRole("row").filter({ hasText: FRIDGE_RENAMED });
+    await expect(rows).toHaveCount(created);
+    const values = (await rows.allInnerTexts()).map((t) => Number(t.match(/(-?\d+,\d) °C/)[1].replace(",", ".")));
+    for (const v of values) {
+      expect(v).toBeGreaterThanOrEqual(10);
+      expect(v).toBeLessThanOrEqual(14);
+    }
+    await expect(rows.filter({ hasText: "Fuori range" })).toHaveCount(0);
+    await expect(popup.getByText(/demo/i)).toHaveCount(0);
+    await popup.close();
+
+    // 4. Rimozione in blocco, poi il frigo si elimina.
+    await page.goto("/?sezione=demo");
     await page.getByRole("button", { name: /rimuovi tutti i dati demo/i }).click();
     await expect(page.getByText(/eliminat[oi] \d+/i)).toBeVisible({ timeout: 10_000 });
-    const deleted = await readCount(page, /Eliminat[oi]\s+(\d+)/i);
+    expect(await readCount(page, /Eliminat[oi]\s+(\d+)/i)).toBe(created);
 
-    // Ogni voce con source: "demo" è stata creata da questo test (nessun'altra
-    // spec scrive quel valore): la rimozione in blocco deve toglierle tutte.
-    expect(deleted).toBe(createdTemperature + createdCleaning);
+    const anagrafica2 = page.getByRole("region", { name: "Locali e frigoriferi" });
+    await anagrafica2.getByRole("button", { name: `Elimina ${FRIDGE_RENAMED}` }).click();
+    await expect(anagrafica2.getByText(FRIDGE_RENAMED, { exact: true })).toHaveCount(0, { timeout: 10_000 });
+  });
+
+  test("piano di pulizia demo e opzione fuori range", async ({ page }) => {
+    page.on("dialog", (d) => d.accept());
+    await page.goto("/?sezione=demo");
+    await staffLogin(page, TEST_ADMIN);
+    const generation = page.getByRole("region", { name: "Generazione" });
+    await expect(generation).toBeVisible({ timeout: 10_000 });
+    await generation.getByLabel(/periodo/i).selectOption({ label: "Ultimi 7 giorni" });
+    await generation.getByRole("button", { name: /genera piano di pulizia/i }).click();
+    await expect(generation.getByText(/creat[oi] \d+ completament|già completo/i)).toBeVisible({ timeout: 10_000 });
+    await generation.getByRole("checkbox", { name: /fuori range/i }).check();
+    await expect(generation.getByRole("checkbox", { name: /fuori range/i })).toBeChecked();
   });
 });

@@ -10,6 +10,7 @@ import {
   collection, doc, setDoc, updateDoc, onSnapshot, query, where, orderBy, limit, serverTimestamp, Timestamp, getDocs,
 } from "firebase/firestore";
 import { db } from "./firebase-db";
+import { trackWrite } from "./syncStatus";
 
 export const REGISTER_ENTRIES_COLLECTION = "registerEntries";
 
@@ -22,35 +23,35 @@ export function subscribeRecentEntries(registerType, onChange, onError, max = 50
   const q = query(
     registerEntriesRef(),
     where("registerType", "==", registerType),
-    orderBy("createdAt", "desc"),
+    orderBy("recordedAt", "desc"),
     limit(max)
   );
-  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
+  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))), onError);
 }
 
 // Voci di tutti i registri da una data in poi: alimenta gli avvisi della
 // dashboard (non conformità aperte, anomalie recenti).
 export function subscribeEntriesSince(since, onChange, onError) {
-  const q = query(registerEntriesRef(), where("createdAt", ">=", Timestamp.fromDate(since)), orderBy("createdAt", "desc"));
-  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
+  const q = query(registerEntriesRef(), where("recordedAt", ">=", Timestamp.fromDate(since)), orderBy("recordedAt", "desc"));
+  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))), onError);
 }
 
 // Non conformità ancora aperte, a prescindere dalla data.
 export function subscribeOpenNonConformities(onChange, onError) {
   const q = query(registerEntriesRef(), where("registerType", "==", "nonconformita"), where("values.status", "==", "aperta"));
-  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
+  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))), onError);
 }
 
 export async function fetchEntriesInRange({ from, to, registerTypes }) {
   const q = query(
     registerEntriesRef(),
-    where("createdAt", ">=", Timestamp.fromDate(from)),
-    where("createdAt", "<=", Timestamp.fromDate(to)),
-    orderBy("createdAt", "asc"),
+    where("recordedAt", ">=", Timestamp.fromDate(from)),
+    where("recordedAt", "<=", Timestamp.fromDate(to)),
+    orderBy("recordedAt", "asc"),
     limit(10000)
   );
   const snap = await getDocs(q);
-  const all = snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+  const all = snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }));
   return registerTypes ? all.filter((e) => registerTypes.includes(e.registerType)) : all;
 }
 
@@ -64,7 +65,7 @@ export async function fetchEntriesInRange({ from, to, registerTypes }) {
 export function recordRegisterEntry({ registerType, values, reasons, correctiveNote, userId, userName, lotId = null, controlId = null }) {
   const nonConforming = reasons.length > 0;
   const ref = doc(registerEntriesRef());
-  const saved = setDoc(ref, {
+  const saved = trackWrite(setDoc(ref, {
     registerType,
     values,
     nonConforming,
@@ -75,8 +76,9 @@ export function recordRegisterEntry({ registerType, values, reasons, correctiveN
     source: "manual",
     userId,
     userName,
+    recordedAt: Timestamp.fromDate(new Date()),
     createdAt: serverTimestamp(),
-  });
+  }));
   return { id: ref.id, saved };
 }
 

@@ -67,6 +67,19 @@ Note:
   `docs/piano-haccp.schema.json`, `docs/piano-haccp.md` e l'esempio.
 - Calendario: mai linguaggio di "ritardo" (Da fare / Fatto), vale per
   tutto `schedule.js` e `Dashboard.jsx`, non solo per le pulizie.
+- Ogni correzione e ogni funzionalità arriva con almeno un test E2E che
+  la valida (richiesta esplicita del proprietario del progetto): niente
+  commit senza.
+- `tests/production-build.spec.js` usa il secondo webServer di
+  `playwright.config.js` (build in `dist-prodlike/` + `vite preview` sulla
+  4174, senza `VITE_DEMO_MODE`): copre il service worker e l'assenza dei
+  dati demo in produzione. Se un dev server è già acceso sulla 5173 con
+  un'altra configurazione, Playwright lo riusa: spegnilo prima.
+- `demo-data.spec.js` è seriale: la pulizia rimuove TUTTI i dati demo.
+- Le query per data usano `recordedAt` (ora di rilevazione, valida
+  offline); `createdAt` (serverTimestamp) è solo la prova di ricezione.
+  Una query su un serverTimestamp non ancora confermato esclude la voce
+  offline: non tornare a filtrare su `createdAt`.
 - Quando aggiungi una nuova feature UI, aggiungi o estendi uno spec in
   `tests/` accanto ad essa.
 

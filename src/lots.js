@@ -15,9 +15,10 @@
 // tutto) o "smaltito" (eliminato, es. scaduto). Un lotto non si cancella
 // mai: deve restare consultabile per la tracciabilità.
 import {
-  collection, doc, setDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp,
+  collection, doc, setDoc, updateDoc, onSnapshot, query, orderBy, serverTimestamp, Timestamp,
 } from "firebase/firestore";
 import { db } from "./firebase-db";
+import { trackWrite } from "./syncStatus";
 
 export const LOTS_COLLECTION = "lots";
 
@@ -28,20 +29,21 @@ export const LOT_STATUSES = [
 ];
 
 export function subscribeLots(onChange, onError) {
-  const q = query(collection(db, LOTS_COLLECTION), orderBy("createdAt", "desc"));
-  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data() }))), onError);
+  const q = query(collection(db, LOTS_COLLECTION), orderBy("recordedAt", "desc"));
+  return onSnapshot(q, (snap) => onChange(snap.docs.map((d) => ({ id: d.id, ...d.data({ serverTimestamps: "estimate" }) }))), onError);
 }
 
 // Come recordRegisterEntry: id generato in locale, scrittura non attesa
 // (funziona anche offline), `saved` per intercettare un errore.
 export function createLot(lot) {
   const ref = doc(collection(db, LOTS_COLLECTION));
-  const saved = setDoc(ref, {
+  const saved = trackWrite(setDoc(ref, {
     status: "disponibile",
     ingredientLotIds: [],
     ...lot,
+    recordedAt: Timestamp.fromDate(new Date()),
     createdAt: serverTimestamp(),
-  });
+  }));
   return { id: ref.id, saved };
 }
 

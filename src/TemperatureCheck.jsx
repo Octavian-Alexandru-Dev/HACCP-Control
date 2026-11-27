@@ -7,10 +7,10 @@
 // uno al posto dell'altro. Il registro serve a intercettare i problemi, non
 // a nasconderli.
 import React, { useState, useEffect, useMemo } from "react";
-import { AlertTriangle, Check, Thermometer } from "lucide-react";
+import { AlertTriangle, Check, Thermometer, CloudOff } from "lucide-react";
 import {
   TopBar, TextInput, TextArea, PrimaryButton, EmptyState,
-  formatTime, formatTemperature, TYPE, SPACE,
+  formatTime, formatTemperature, measuredAt, TYPE, SPACE,
 } from "./shared";
 import { useStaffSession } from "./staff-shared";
 import { subscribeZones } from "./zones";
@@ -31,7 +31,7 @@ function suggestedSlot() {
 function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, userName }) {
   const [value, setValue] = useState("");
   const [note, setNote] = useState("");
-  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
 
   const slotLogs = todayLogsForEquipment.filter((l) => l.slot === slot);
   const numericValue = parseFloat(String(value).replace(",", "."));
@@ -39,12 +39,14 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
   const wouldBeOutOfRange = hasValue && isOutOfRange(numericValue, equipment);
   const canSave = hasValue && (!wouldBeOutOfRange || note.trim().length > 0);
 
-  const submit = async (e) => {
+  // Il salvataggio non aspetta il server: la lettura va subito nella cache
+  // locale (anche offline) e il campo si svuota; l'invio parte da solo al
+  // ritorno della rete (SyncBanner). Un errore vero viene comunque mostrato.
+  const submit = (e) => {
     e.preventDefault();
     if (!canSave) return;
-    setSaving(true);
-    try {
-      await recordTemperatureLog({
+    setError("");
+    recordTemperatureLog({
         equipmentId: equipment.id,
         zoneId: equipment.zoneId,
         value: numericValue,
@@ -53,12 +55,12 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
         correctiveNote: note,
         userId,
         userName,
-      });
-      setValue("");
-      setNote("");
-    } finally {
-      setSaving(false);
-    }
+    }).catch((err) => {
+      console.error("[temperature] Salvataggio non riuscito:", err);
+      setError("Salvataggio non riuscito. Riprova.");
+    });
+    setValue("");
+    setNote("");
   };
 
   return (
@@ -73,10 +75,11 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
           {slotLogs.map((log) => (
             <div key={log.id} style={{ display: "flex", alignItems: "flex-start", gap: SPACE.xs, fontSize: TYPE.small, color: log.outOfRange ? "var(--danger)" : "var(--ink-soft)" }}>
               {log.outOfRange ? <AlertTriangle size={13} style={{ marginTop: 2, flexShrink: 0 }} /> : <Check size={13} style={{ marginTop: 2, flexShrink: 0 }} />}
+              {log.pending && <CloudOff size={13} style={{ marginTop: 2, flexShrink: 0 }} aria-hidden="true" />}
               <span>
-                {formatTemperature(log.value)} · {formatTime(log.createdAt)} · {log.userName}
-                {log.source === "demo" && <span style={{ opacity: 0.7 }}> · demo</span>}
+                {formatTemperature(log.value)} · {formatTime(measuredAt(log))} · {log.userName}
                 {log.correctiveNote && <span style={{ fontStyle: "italic" }}> · Nota: {log.correctiveNote}</span>}
+                {log.pending && <span data-testid="pending-sync"> · in attesa di invio</span>}
               </span>
             </div>
           ))}
@@ -91,11 +94,12 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
           onChange={(e) => setValue(e.target.value)}
           style={{ flex: "0 1 120px" }}
         />
-        <PrimaryButton type="submit" disabled={!canSave || saving}>
+        <PrimaryButton type="submit" disabled={!canSave}>
           <Thermometer size={15} /> Registra
         </PrimaryButton>
       </form>
 
+      {error && <div role="alert" style={{ color: "var(--danger)", fontSize: TYPE.small, marginTop: SPACE.sm }}>{error}</div>}
       {wouldBeOutOfRange && (
         <div style={{ marginTop: SPACE.sm }}>
           <div style={{ display: "flex", gap: 6, alignItems: "center", color: "var(--danger)", fontSize: TYPE.small, marginBottom: 6 }}>

@@ -213,6 +213,15 @@ export function toDate(value) {
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? null : d;
 }
+// Ora di rilevazione di una registrazione: `recordedAt` (orologio del
+// dispositivo, il momento in cui l'operatore ha misurato, valido anche
+// offline) se c'è, altrimenti `createdAt` (ora del server alla ricezione).
+// `createdAt` resta comunque salvato come prova di quando il dato è
+// arrivato al server.
+export function measuredAt(record) {
+  return record?.recordedAt || record?.createdAt || null;
+}
+
 export function formatDate(value) {
   const d = toDate(value);
   return d ? DATE_FMT.format(d) : "—";

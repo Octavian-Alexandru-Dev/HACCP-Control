@@ -35,5 +35,19 @@ test.describe("Anagrafica (admin)", () => {
 
     await expect(page.getByText(EQUIPMENT_NAME, { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(`${ZONE_NAME} · 0° / 4°C`)).toBeVisible();
+
+    // Eliminare chiede conferma: annullando l'apparecchio resta.
+    page.once("dialog", (d) => d.dismiss());
+    await page.getByRole("button", { name: `Elimina ${EQUIPMENT_NAME}` }).click();
+    await expect(page.getByText(EQUIPMENT_NAME, { exact: true })).toBeVisible();
+    page.once("dialog", (d) => d.accept());
+    await page.getByRole("button", { name: `Elimina ${EQUIPMENT_NAME}` }).click();
+    await expect(page.getByText(EQUIPMENT_NAME, { exact: true })).toHaveCount(0, { timeout: 10_000 });
+
+    // Il locale, ora vuoto, si elimina (sempre con conferma).
+    page.once("dialog", (d) => d.accept());
+    const zoneRow = page.locator(".hc-row", { hasText: ZONE_NAME });
+    await zoneRow.getByRole("button", { name: "Elimina zona" }).click();
+    await expect(page.getByText(ZONE_NAME, { exact: true })).toHaveCount(0, { timeout: 10_000 });
   });
 });

@@ -10,3 +10,6 @@ blob-report
 .ftp-credentials
 .bws-token
 scratch/
+
+# Build "di produzione" usata dai test E2E (production-build.spec.js)
+dist-prodlike/
