@@ -19,6 +19,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase-db";
 import { trackWrite } from "./syncStatus";
+import { buildTemperatureLog } from "./core/records.js";
 
 export const TEMPERATURE_LOGS_COLLECTION = "temperatureLogs";
 
@@ -72,19 +73,9 @@ export async function fetchLogsInRange({ from, to, zoneId, equipmentId }) {
 // offline cache the promise only settles when the server confirms, which in
 // a kitchen without wifi may take hours. The reading is already in the local
 // cache (and on screen); trackWrite counts it for the sync banner.
-export function recordTemperatureLog({
-  equipmentId, zoneId, value, slot, outOfRange, correctiveNote, userId, userName,
-}) {
+export function recordTemperatureLog(args) {
   return trackWrite(setDoc(doc(temperatureLogsRef()), {
-    equipmentId,
-    zoneId,
-    value,
-    slot,
-    source: "manual",
-    outOfRange,
-    correctiveNote: outOfRange ? correctiveNote.trim() : null,
-    userId,
-    userName,
+    ...buildTemperatureLog(args),
     recordedAt: Timestamp.fromDate(new Date()),
     createdAt: serverTimestamp(),
   }));

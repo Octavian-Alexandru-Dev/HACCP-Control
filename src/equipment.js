@@ -54,6 +54,4 @@ export async function deleteEquipment(equipmentId) {
   return deleteDoc(equipmentDocRef(equipmentId));
 }
 
-export function isOutOfRange(value, equipment) {
-  return value < equipment.tMin || value > equipment.tMax;
-}
+export { isOutOfRange } from "./core/records.js";

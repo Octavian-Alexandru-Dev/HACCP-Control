@@ -560,6 +560,16 @@ src/
   registerEntries.js, suppliers.js, lots.js, recipes.js, productions.js,
   labels.js, settings.js, backup.js, demoData.js, staffProfile.js  # data layer
   firebase-db.js, firebase-auth.js, cloudinary.js                  # client dei servizi
+  core/                   # logica pura senza Firebase, condivisa con il bot:
+    lotLogic.js           #   codici lotto, scadenze, ricerca, FEFO
+    inventory.js          #   unità, conversioni, abbinamento articoli, euro
+    recipeLogic.js        #   allergeni, ingredienti, dosi, food cost
+    records.js            #   forma dei documenti dei registri (temperature, pulizie, voci, lotti, produzioni)
+bot/
+  haccp.manifest.json     # strumenti esposti all'assistente (interfaccia comune v1.1)
+  plugin.js               # gestori degli strumenti (solo ctx.db, nessun import di Firebase)
+  files.json              # moduli puri che il bot copia insieme al plugin
+  contract/               # copia del validatore del contratto (fonte: Automation-BOT/contract)
 scripts/  seed-emulator.js (dati demo), export-seed-data.sh
 tests/    spec Playwright + helper e pulizia dati
 ```
@@ -603,7 +613,7 @@ Per collegarsi a un progetto Firebase reale: copia `.env.example` in
 
 ## Test
 
-41 test Playwright (39 E2E più 2 di contratto sull'interfaccia del bot), eseguiti contro l'emulatore e mai contro un
+45 test Playwright (39 E2E più 6 di contratto sull'interfaccia del bot), eseguiti contro l'emulatore e mai contro un
 progetto reale. Ogni funzionalità e ogni correzione arriva con il suo test
 di contratto:
 
@@ -611,7 +621,7 @@ di contratto:
 |---|---|
 | `magazzino` | articolo (validazione, prezzo, allergeni, modifica); accettazione merce → lotto collegato all'articolo con prezzo; food cost del ragù (1,28 € a porzione); produzione da 20 porzioni con dosi raddoppiate, lotto FEFO dell'articolo preselezionato anche se i lotti arrivano dopo, food cost 25,60 € registrato |
 | `magazzino-rigoroso` (progetto `piano`, da solo) | con "Ingredienti solo da magazzino" acceso: niente ingrediente "scritto a mano", merce fuori anagrafica rifiutata, nessuna voce scritta |
-| `bot-contract` | il manifest del bot rispetta l'interfaccia comune; il validatore rifiuta prefisso errato, scrittura diretta senza bozza, strumenti obbligatori mancanti, verbi non comuni, duplicati, versione d'interfaccia e regole di dominio mancanti |
+| `bot-contract` | manifest e plugin del bot rispettano l'interfaccia comune; il validatore rifiuta prefisso errato, scrittura diretta senza bozza, strumenti obbligatori mancanti, verbi non comuni, duplicati, versione, regole, ruoli non dichiarati e gestori orfani; plugin e `src/core/` senza Firebase e `bot/files.json` completo; temperatura fuori range senza azione → NEEDS_ACTION; apparecchio ambiguo → AMBIGUOUS; produzione dal bot con FEFO, dosi, allergeni, food cost e stessa forma dei documenti dell'app |
 | `home-nav` | Home con la situazione per area (lettura appena fatta, lotti in scadenza, registri); barra laterale fissa con voce attiva; "Apri" di un'area; personalizzazione del menù (nascondi, sposta, persistenza dopo ricaricamento, ripristina); Home su telefono |
 | `dashboard` | controlli di base, indicatori, gruppi per momento, nessun linguaggio punitivo, scadenze, azioni rapide, navigazione; telefono senza scorrimento laterale e righe ≥ 48px |
 | `piano-haccp` (progetto Playwright separato, gira da solo dopo gli altri) | file non valido → errori e nulla importato; importazione → anagrafiche create → intestazione e calendario in dashboard → controllo del manuale con istruzioni e CCP → regola di non conformità del registro personalizzato → "Fatto" → limiti del manuale applicati → Piano HACCP consultabile → rimozione |
@@ -640,11 +650,30 @@ automatico dalle dosi delle ricette: vedi il documento di lavoro
 [`docs/brainstorming-magazzino-assistente.md`](docs/brainstorming-magazzino-assistente.md)
 e [ROADMAP.md](./ROADMAP.md).
 
-L'assistente sarà un servizio a sé stante. Ogni app dell'ecosistema gli
-espone le proprie funzioni rispettando un'**interfaccia comune**:
-[`docs/bot/interfaccia-comune.md`](docs/bot/interfaccia-comune.md). Il
-manifest di HACCP Control è [`bot/haccp.manifest.json`](bot/haccp.manifest.json),
-verificato dal test di contratto `tests/bot-contract.spec.js`.
+### Assistente (bot)
+
+L'assistente è un servizio a sé, nella repo
+[Automation-BOT](https://github.com/Octavian-Alexandru-Dev/Automation-BOT)
+(Cloudflare Workers e modello linguistico gratuiti, senza carta di credito).
+HACCP Control gli **espone le sue funzioni** nella cartella `bot/`,
+rispettando l'[interfaccia comune](https://github.com/Octavian-Alexandru-Dev/Automation-BOT/blob/main/contract/README.md):
+
+- `bot/haccp.manifest.json` dichiara 24 strumenti, 15 già disponibili:
+  riepilogo di oggi, apparecchi e temperature, pulizie, registri a modulo
+  (anche l'accettazione merce, che crea il lotto), non conformità
+  (elenco e chiusura), ricette con allergeni e food cost, articoli, lotti e
+  scadenze, tracciabilità a monte e a valle, produzione da ricetta, chiusura
+  lotti. In arrivo: report PDF, ricette e articoli nuovi, giacenze.
+- `bot/plugin.js` li implementa senza Firebase, con il client che gli passa
+  il bot (Firestore REST con il token della persona: **valgono queste stesse
+  `firestore.rules`**). Nessuno strumento scrive: prepara una bozza che la
+  persona conferma con un tocco.
+- La logica è quella dell'app, spostata in `src/core/` e usata sia
+  dall'interfaccia sia dal plugin: una voce registrata dall'assistente è
+  **identica** a una registrata a mano (report, PDF, tracciabilità), con in
+  più `via: "assistente"` e `conversationId`.
+- Chi modifica una funzione dell'app aggiorna nello stesso commit il suo
+  strumento e `tests/bot-contract.spec.js`.
 
 ## Ecosistema e infrastruttura
 

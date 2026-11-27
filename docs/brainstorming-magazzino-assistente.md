@@ -123,7 +123,7 @@ del prodotto finito ed etichetta. L'operatore conferma con un tocco.
 > **Architettura decisa** (27/11/2026): il bot è un servizio a sé stante e
 > ogni app espone le proprie funzioni rispettando un'interfaccia comune
 > (MCP, nomi, bozza → conferma, risposta ed errori comuni, test di
-> contratto): [`bot/interfaccia-comune.md`](./bot/interfaccia-comune.md).
+> contratto): [Automation-BOT/contract](https://github.com/Octavian-Alexandru-Dev/Automation-BOT/blob/main/contract/README.md); il bot è nella repo [Automation-BOT](https://github.com/Octavian-Alexandru-Dev/Automation-BOT) (gratuito: Cloudflare Workers + Gemini).
 
 ### 4.2 Come funziona
 

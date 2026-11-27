@@ -89,6 +89,14 @@ Note:
   offline); `createdAt` (serverTimestamp) è solo la prova di ricezione.
   Una query su un serverTimestamp non ancora confermato esclude la voce
   offline: non tornare a filtrare su `createdAt`.
+- Assistente (Automation-BOT): `bot/plugin.js` e `src/core/` non importano
+  mai Firebase o React (lo verifica `tests/bot-contract.spec.js`). Le
+  funzioni che scrivono documenti dei registri costruiscono i dati con
+  `src/core/records.js`, così app e bot scrivono la stessa forma: se cambi
+  un campo, cambialo lì. Se cambi una funzione che ha uno strumento nel
+  manifest, aggiorna strumento e test nello stesso commit.
+  `bot/contract/validateManifest.js` è una copia: si modifica in
+  Automation-BOT/contract e si ricopia.
 - Quando aggiungi una nuova feature UI, aggiungi o estendi uno spec in
   `tests/` accanto ad essa.
 

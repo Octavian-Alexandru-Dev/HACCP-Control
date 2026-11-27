@@ -15,18 +15,14 @@ import {
 import { useStaffSession } from "./staff-shared";
 import { subscribeZones } from "./zones";
 import { subscribeEquipment, activeEquipment, equipmentByZone, isOutOfRange } from "./equipment";
+import { slotForTime } from "./core/records.js";
 import { subscribeTodayLogs, recordTemperatureLog, TIME_SLOTS, startOfDay } from "./temperatureLogs";
 
 // Suggerisce la fascia oraria più probabile in base all'ora corrente,
 // senza impedire all'operatore di sceglierne un'altra (es. un controllo
 // fatto in ritardo): 11:00 e 17:00 sono soglie ragionevoli per un servizio
 // pranzo/cena tipico, non un vincolo rigido sull'orario reale del locale.
-function suggestedSlot() {
-  const hour = new Date().getHours();
-  if (hour < 11) return "apertura";
-  if (hour < 17) return "meta-giornata";
-  return "chiusura";
-}
+const suggestedSlot = () => slotForTime(new Date());
 
 function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, userName }) {
   const [value, setValue] = useState("");

@@ -11,6 +11,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase-db";
 import { trackWrite } from "./syncStatus";
+import { buildRegisterEntry } from "./core/records.js";
 
 export const REGISTER_ENTRIES_COLLECTION = "registerEntries";
 
@@ -62,20 +63,10 @@ export async function fetchEntriesInRange({ from, to, registerTypes }) {
 // usa `saved` solo per segnalare un eventuale errore.
 // `controlId`: il controllo del piano HACCP da cui è partita la
 // registrazione (schedule.js lo usa per segnarlo "Fatto").
-export function recordRegisterEntry({ registerType, values, reasons, correctiveNote, userId, userName, lotId = null, controlId = null }) {
-  const nonConforming = reasons.length > 0;
+export function recordRegisterEntry(args) {
   const ref = doc(registerEntriesRef());
   const saved = trackWrite(setDoc(ref, {
-    registerType,
-    values,
-    nonConforming,
-    reasons,
-    correctiveNote: nonConforming ? correctiveNote.trim() : null,
-    lotId,
-    controlId,
-    source: "manual",
-    userId,
-    userName,
+    ...buildRegisterEntry(args),
     recordedAt: Timestamp.fromDate(new Date()),
     createdAt: serverTimestamp(),
   }));

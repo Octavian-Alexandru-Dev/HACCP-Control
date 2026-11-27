@@ -13,7 +13,7 @@ import {
 } from "./shared";
 import { useStaffSession } from "./staff-shared";
 import { subscribeRecipes, ALLERGENS, normalizeIngredients, recipeAllergens, recipeCost } from "./recipes";
-import { subscribeLots, normalize, daysToExpiry } from "./lots";
+import { subscribeLots, candidateLots } from "./lots";
 import { subscribeProducts, convertQty, formatEuro } from "./products";
 import { subscribeRecentEntries } from "./registerEntries";
 import { recordProduction } from "./productions";
@@ -22,19 +22,6 @@ import { displayValue } from "./registers";
 
 const num = (v) => { const n = parseFloat(String(v ?? "").replace(",", ".")); return Number.isFinite(n) ? n : null; };
 const fmtQty = (q) => (q == null ? "" : String(Math.round(q * 1000) / 1000).replace(".", ","));
-
-// Lotti candidati per un ingrediente: stesso articolo; in mancanza di
-// collegamento, nome simile. Ordine FEFO.
-function candidateLots(lots, ingredient) {
-  const n = normalize(ingredient.name);
-  return lots
-    .filter((l) => l.status === "disponibile" && (
-      ingredient.productId
-        ? l.productId === ingredient.productId || (!l.productId && normalize(l.product) === n)
-        : normalize(l.product).includes(n) || n.includes(normalize(l.product))
-    ))
-    .sort((a, b) => (daysToExpiry(a.expiry) ?? 9999) - (daysToExpiry(b.expiry) ?? 9999));
-}
 
 export default function Production({ onBack }) {
   const session = useStaffSession();

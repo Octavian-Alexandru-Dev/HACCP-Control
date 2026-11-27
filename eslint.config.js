@@ -32,7 +32,7 @@ export default [
   },
   {
     files: ["scripts/**/*.js", "tests/**/*.js", "bot/**/*.js", "playwright.config.js", "vite.config.js"],
-    languageOptions: { ecmaVersion: 2022, sourceType: "module", globals: globals.node },
+    languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: globals.node },
   },
   {
     files: ["public/sw.js"],

@@ -9,40 +9,19 @@
 //  3. restituisce subito i dati per stampare l'etichetta (Label.jsx),
 //     senza attendere il server (funziona anche offline); `saved` serve
 //     solo a segnalare un errore di scrittura.
+// La forma dei documenti è in core/records.js (buildProduction), condivisa
+// con il bot: una produzione registrata dall'assistente è identica.
 import { recordRegisterEntry } from "./registerEntries";
-import { createLot, newProductionLotCode, isoDateAfterDays } from "./lots";
+import { createLot, newLotId } from "./lots";
+import { buildProduction } from "./core/records.js";
 
 // ingredientLots: [{ ingredient: {productId, name, qty, unit}, lot }], con
 // `qty` già riportata alla quantità effettivamente prodotta. `allergens`:
 // quelli calcolati dalla ricetta e dagli articoli (recipeAllergens).
-export function recordProduction({ recipe, quantity, portions = null, ingredientLots, allergens, cost = null, userId, userName }) {
-  const code = newProductionLotCode();
-  const expiry = recipe.shelfLifeDays ? isoDateAfterDays(recipe.shelfLifeDays) : null;
-  const ingredients = ingredientLots.map(({ ingredient, lot }) => ({
-    name: ingredient.name, productId: ingredient.productId || lot?.productId || null,
-    qty: ingredient.qty ?? null, unit: ingredient.unit || null,
-    lotId: lot?.id || null, lotCode: lot?.code || null,
-  }));
-
-  const lot = createLot({
-    origin: "produzione", code, product: recipe.name, recipeId: recipe.id, expiry, quantity: quantity || "",
-    ingredientLotIds: ingredients.map((i) => i.lotId).filter(Boolean), ingredients,
-    allergens: allergens || [], storage: recipe.storage || "", portions, cost, userId, userName,
-  });
-
-  const entry = recordRegisterEntry({
-    registerType: "produzione",
-    values: { product: recipe.name, recipeId: recipe.id, quantity: quantity || "", portions, lot: code, expiry, ingredients, cost },
-    reasons: [],
-    correctiveNote: "",
-    lotId: lot.id,
-    userId,
-    userName,
-  });
-
-  const label = {
-    code, expiry, product: recipe.name, quantity, ingredients, allergens: allergens || [], storage: recipe.storage || "",
-    producedAt: new Date().toISOString(), userName,
-  };
-  return { label, saved: Promise.all([lot.saved, entry.saved]) };
+export function recordProduction(args) {
+  const lotId = newLotId();
+  const { lot, entry, label } = buildProduction({ ...args, lotId });
+  const lotWrite = createLot(lot, lotId);
+  const entryWrite = recordRegisterEntry(entry);
+  return { label, saved: Promise.all([lotWrite.saved, entryWrite.saved]) };
 }

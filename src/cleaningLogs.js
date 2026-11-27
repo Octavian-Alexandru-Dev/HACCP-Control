@@ -13,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "./firebase-db";
 import { trackWrite } from "./syncStatus";
+import { buildCleaningLog } from "./core/records.js";
 
 export const CLEANING_LOGS_COLLECTION = "cleaningLogs";
 
@@ -50,9 +51,9 @@ export async function fetchCleaningLogsInRange({ from, to, zoneId }) {
 // reference: if a task definition is later renamed or archived, past
 // completions keep reading correctly instead of showing "(untitled)".
 // Not awaited by the caller (works offline, see recordTemperatureLog).
-export function recordCleaningCompletion({ taskId, taskName, zoneId, userId, userName }) {
+export function recordCleaningCompletion(args) {
   return trackWrite(setDoc(doc(cleaningLogsRef()), {
-    taskId, taskName, zoneId, userId, userName, recordedAt: Timestamp.fromDate(new Date()),
+    ...buildCleaningLog(args), recordedAt: Timestamp.fromDate(new Date()),
     createdAt: serverTimestamp(),
   }));
 }
