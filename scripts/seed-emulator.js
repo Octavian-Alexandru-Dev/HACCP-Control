@@ -20,6 +20,8 @@ export const SEED_ACCOUNTS = {
   // Nessun documento haccpStaff/{uid}: usato per testare lo stato "no-role" di
   // useStaffSession (staff-shared.jsx).
   noRole: { email: "norole@test.local", password: "Test1234!" },
+  // Account con nome utente, come quelli creati dal menù: si entra con "cuoco".
+  username: { email: "cuoco@staff.masseria.local", password: "Test1234!", name: "Cuoco di test", role: "operatore" },
   // Solo per la pulizia tra un test e l'altro (tests/firestore-cleanup.js):
   // admin in modalità demo, l'unico modo per cancellare voci di registro.
   pulizia: { email: "pulizia@test.local", password: "Test1234!", name: "Pulizia test", role: "admin", demoMode: true, technical: true },

@@ -8,6 +8,7 @@ import { Lock, AlertCircle, LogOut } from "lucide-react";
 import { onSnapshot } from "firebase/firestore";
 import { staffDocRef } from "./staffProfile";
 import { auth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "../firebase/firebase-auth";
+import { loginEmail } from "./staffUsername";
 import { Logo, TYPE, SPACE } from "../ui/shared";
 import CompanyLogo from "../ui/CompanyLogo.jsx";
 
@@ -50,7 +51,12 @@ export function useStaffSession() {
 }
 
 export function StaffLoginScreen() {
-  const [email, setEmail] = useState("");
+  // Dal menù (pulsante "HACCP") arriva il nome utente in ?utente=: già
+  // scritto, si mette solo la password.
+  const [fromMenu] = useState(() => {
+    try { return new URLSearchParams(window.location.search).get("utente") || ""; } catch { return ""; }
+  });
+  const [email, setEmail] = useState(fromMenu);
   const [pass, setPass] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
@@ -60,13 +66,13 @@ export function StaffLoginScreen() {
     setError("");
     setBusy(true);
     try {
-      await signInWithEmailAndPassword(auth, email.trim(), pass);
+      await signInWithEmailAndPassword(auth, loginEmail(email), pass);
     } catch (err) {
       const code = err && err.code;
       if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") {
-        setError("Email o password non corretti.");
+        setError("Nome utente o password non corretti.");
       } else if (code === "auth/invalid-email") {
-        setError("Indirizzo email non valido.");
+        setError("Nome utente non valido.");
       } else if (code === "auth/too-many-requests") {
         setError("Troppi tentativi. Riprova tra qualche minuto.");
       } else {
@@ -85,14 +91,16 @@ export function StaffLoginScreen() {
           <Logo size={26} />
         </div>
 
-        <label style={{ fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)" }}>Email</label>
+        {/* Stessi account del menù: nome utente (o email) e password. */}
+        <label htmlFor="login-user" style={{ fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)" }}>Nome utente o email</label>
         <input
-          type="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus
+          id="login-user" type="text" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus={!fromMenu}
+          autoCapitalize="none" autoCorrect="off" spellCheck={false} autoComplete="username"
           style={{ width: "100%", padding: "10px 12px", marginTop: 6, marginBottom: 16, border: "1px solid var(--line)", borderRadius: 6, fontSize: TYPE.bodyLg }}
         />
-        <label style={{ fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)" }}>Password</label>
+        <label htmlFor="login-pass" style={{ fontSize: TYPE.tiny, letterSpacing: 0.6, textTransform: "uppercase", color: "var(--ink-soft)" }}>Password</label>
         <input
-          type="password" value={pass} onChange={(e) => setPass(e.target.value)}
+          id="login-pass" autoComplete="current-password" autoFocus={Boolean(fromMenu)} type="password" value={pass} onChange={(e) => setPass(e.target.value)}
           style={{ width: "100%", padding: "10px 12px", marginTop: 6, marginBottom: 8, border: "1px solid var(--line)", borderRadius: 6, fontSize: TYPE.bodyLg }}
         />
 

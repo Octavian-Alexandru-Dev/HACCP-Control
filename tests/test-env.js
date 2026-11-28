@@ -20,3 +20,7 @@ export const SUPPLIER_CASEIFICIO = "Caseificio Aspromonte";
 export const LOT_MOZZARELLA = { code: "MZ-2411", product: "Mozzarella fior di latte" }; // scade tra 2 giorni
 export const LOT_MACINATO = { code: "CM-7781", product: "Carne macinata" };
 export const RECIPE_RAGU = "Ragù di carne";
+
+// Account con nome utente come quelli del menù (cuoco@staff.masseria.local):
+// si accede scrivendo solo "cuoco".
+export const TEST_USERNAME = { username: "cuoco", email: "cuoco@staff.masseria.local", password: "Test1234!" };
