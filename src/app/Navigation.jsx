@@ -10,7 +10,8 @@
 // toglie solo dalla barra. Le voci `pinned` (Impostazioni) non si possono
 // nascondere, altrimenti non ci sarebbe più modo di farle ricomparire.
 import React from "react";
-import { ChevronRight, ChevronUp, ChevronDown, Eye, EyeOff, LogOut, RotateCcw, Home, Lock } from "lucide-react";
+import { ChevronRight, ChevronUp, ChevronDown, Eye, EyeOff, LogOut, RotateCcw, Home, Lock, UtensilsCrossed } from "lucide-react";
+import { ShellContext, MENU_STAFF_URL, ROLE_LABELS, BOTTOM_NAV_HEIGHT } from "../ui/shell";
 import { Logo, TYPE, SPACE } from "../ui/shared";
 import CompanyLogo from "../ui/CompanyLogo.jsx";
 import { staffLogout } from "../staff/staff-shared";
@@ -154,10 +155,63 @@ export function NavPrefsEditor({ groups, session }) {
   );
 }
 
+// Sezioni della barra in basso su telefono (come i Tavoli/Prenotazioni del
+// menù): Home più le aree d'uso quotidiano, se l'account le vede. Tutto il
+// resto è in Home ("Tutte le sezioni").
+const BOTTOM_KEYS = ["temperature", "pulizie", "lotti", "profilo"];
+
+function BottomNav({ groups, activeKey, onChoose }) {
+  const all = groups.flatMap((g) => g.items);
+  const sections = [HOME_ITEM, ...BOTTOM_KEYS.map((k) => all.find((i) => i.key === k)).filter(Boolean)];
+  const SHORT = { temperature: "Temperature", pulizie: "Pulizie", lotti: "Lotti", profilo: "Profilo", home: "Home" };
+  return (
+    <nav aria-label="Barra in basso" className="hc-no-print" style={{
+      position: "fixed", left: 0, right: 0, bottom: 0, zIndex: 30, background: "var(--card)", borderTop: "1px solid var(--line)",
+      paddingBottom: "env(safe-area-inset-bottom)",
+    }}>
+      <div style={{ display: "grid", gridTemplateColumns: `repeat(${sections.length}, 1fr)`, height: BOTTOM_NAV_HEIGHT, maxWidth: 640, margin: "0 auto" }}>
+        {sections.map((s) => {
+          const active = s.key === activeKey;
+          return (
+            <button key={s.key} type="button" onClick={() => onChoose(s)} aria-current={active ? "page" : undefined} className="hc-btn" style={{
+              display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 3,
+              minWidth: 0, border: "none", background: "none", cursor: "pointer", padding: "6px 0",
+              color: active ? "var(--ink)" : "var(--ink-soft)", WebkitTapHighlightColor: "transparent",
+            }}>
+              <span style={{
+                width: 60, height: 32, borderRadius: 16, display: "flex", alignItems: "center", justifyContent: "center",
+                background: active ? "color-mix(in srgb, var(--accent) 14%, transparent)" : "transparent", transition: "background .15s",
+              }}>
+                <s.icon size={22} strokeWidth={active ? 2.4 : 2} color={active ? "var(--accent)" : "var(--ink-soft)"} />
+              </span>
+              <span style={{ fontSize: 12, fontWeight: active ? 700 : 500, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis", maxWidth: "100%" }}>
+                {SHORT[s.key] || s.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </nav>
+  );
+}
+
+// Telefono: stesso schema dell'area staff del menù (barra in alto con
+// "Sala" ed "Esci", sezioni in basso). La barra in alto la disegna TopBar
+// (shared.jsx) leggendo ShellContext.
+function PhoneShell({ groups, activeKey, onChoose, session, children }) {
+  const shell = { phone: true, name: session?.name || "", roleLabel: ROLE_LABELS[session?.role] || "", onLogout: staffLogout };
+  return (
+    <ShellContext.Provider value={shell}>
+      <div style={{ paddingBottom: `calc(${BOTTOM_NAV_HEIGHT}px + env(safe-area-inset-bottom))` }}>{children}</div>
+      <BottomNav groups={groups} activeKey={activeKey} onChoose={onChoose} />
+    </ShellContext.Provider>
+  );
+}
+
 // Struttura fissa su schermi larghi: barra laterale + contenuto. Su
-// telefono il contenuto occupa tutto lo schermo (navigazione in Home).
+// telefono: PhoneShell (barre in alto e in basso, come il menù).
 export function AppLayout({ wide, groups, activeKey, onChoose, session, children }) {
-  if (!wide) return children;
+  if (!wide) return <PhoneShell groups={groups} activeKey={activeKey} onChoose={onChoose} session={session}>{children}</PhoneShell>;
   return (
     <div className="hc-root" style={{ display: "grid", gridTemplateColumns: "264px minmax(0, 1fr)", minHeight: "100vh", background: "var(--bg)" }}>
       <aside className="hc-no-print" style={{ borderRight: "1px solid var(--line)", background: "var(--card)", padding: `${SPACE.xl}px ${SPACE.md}px`, position: "sticky", top: 0, height: "100vh", overflowY: "auto", display: "flex", flexDirection: "column", gap: SPACE.lg }}>
@@ -168,6 +222,10 @@ export function AppLayout({ wide, groups, activeKey, onChoose, session, children
         <div style={{ flex: 1 }}>
           <NavList groups={groups} activeKey={activeKey} onChoose={onChoose} session={session} compact />
         </div>
+        {/* Torna all'area staff del menù (stessi account), nella stessa scheda. */}
+        <a href={MENU_STAFF_URL} className="hc-btn" style={{ minHeight: 48, display: "flex", alignItems: "center", gap: SPACE.md, padding: "0 10px", borderRadius: 10, border: "1px solid var(--line)", color: "var(--ink)", textDecoration: "none", fontSize: TYPE.body, fontWeight: 500 }}>
+          <UtensilsCrossed size={18} color="var(--accent)" /> Vai alla sala (menù)
+        </a>
         <button onClick={staffLogout} className="hc-btn" style={{ minHeight: 44, background: "none", border: "none", color: "var(--ink-soft)", cursor: "pointer", fontSize: TYPE.small, display: "flex", alignItems: "center", gap: 6, padding: "0 10px" }}>
           <LogOut size={14} /> Esci
         </button>

@@ -17,13 +17,12 @@
 // "ritardo": un controllo è Da fare o Fatto.
 import React, { useEffect, useMemo, useState } from "react";
 import {
-  Thermometer, SprayCan, ChevronRight, LogOut, CheckCircle2, Circle, CircleDot, AlertTriangle, CalendarClock,
+  Thermometer, SprayCan, ChevronRight, CheckCircle2, Circle, CircleDot, AlertTriangle, CalendarClock,
   ClipboardCheck, Activity, Gauge, Boxes, BookText, Upload, ChefHat, LayoutGrid,
 } from "lucide-react";
-import { Logo, StatusPill, STATUS, TYPE, SPACE, useWide, formatTime, toDate, formatDate, measuredAt } from "../../ui/shared";
+import { Logo, StatusPill, STATUS, TYPE, SPACE, useWide, formatTime, toDate, formatDate, measuredAt, TopBar } from "../../ui/shared";
 import { NavList } from "../../app/Navigation";
 import { subscribeZones } from "../admin/zones";
-import { staffLogout } from "../../staff/staff-shared";
 import CompanyLogo from "../../ui/CompanyLogo.jsx";
 import { registerIcon } from "../../ui/icons";
 import { allRegisters, displayValue } from "../../core/registers";
@@ -492,12 +491,6 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
     </Card>
   );
 
-  const logout = (
-    <button onClick={staffLogout} className="hc-btn" style={{ minHeight: 44, background: "none", border: "none", color: "var(--ink-soft)", cursor: "pointer", fontSize: TYPE.small, display: "flex", alignItems: "center", gap: 6, padding: "0 10px" }}>
-      <LogOut size={14} /> Esci
-    </button>
-  );
-
   const main = (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       {header}
@@ -522,17 +515,18 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
   }
 
   return (
-    <div className="hc-root" style={{ padding: `${SPACE.xl}px ${SPACE.lg}px ${SPACE.xxl}px` }}>
-      <div style={{ maxWidth: 760, margin: "0 auto", display: "flex", flexDirection: "column", gap: SPACE.lg }}>
+    <div className="hc-root">
+      {/* Barra in alto del telefono, come nel menù (con "Sala" ed "Esci"). */}
+      <TopBar title="Home" />
+      <div style={{ maxWidth: 760, margin: "0 auto", padding: `${SPACE.lg}px ${SPACE.lg}px ${SPACE.xxl}px`, display: "flex", flexDirection: "column", gap: SPACE.lg }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.md }}>
-          <Logo size={22} />
-          <CompanyLogo height={44} />
+          <Logo size={20} />
+          <CompanyLogo height={40} />
         </div>
         {main}
         <Card title="Tutte le sezioni" icon={Boxes}>
           <NavList groups={groups} activeKey="home" showHome={false} session={session} onChoose={(opt) => go(opt.area, { registro: opt.registro })} />
         </Card>
-        {logout}
       </div>
     </div>
   );

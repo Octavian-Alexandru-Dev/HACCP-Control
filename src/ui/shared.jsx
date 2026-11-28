@@ -19,7 +19,8 @@
 // themes and light/dark/automatic in Impostazioni (themes.js,
 // appearance.js, Settings.jsx): GlobalStyle writes that theme's variables.
 import React, { useState, useEffect, useCallback, useRef, useId } from "react";
-import { ShieldCheck } from "lucide-react";
+import { ShieldCheck, ArrowLeft, LogOut, UtensilsCrossed } from "lucide-react";
+import { useShell, MENU_STAFF_URL, TOP_BAR_HEIGHT } from "./shell";
 import { useAppearance } from "./appearance";
 import { appearanceCss, DEFAULT_THEME } from "./themes";
 
@@ -297,7 +298,51 @@ export function EmptyState({ icon: Icon, title, message }) {
   );
 }
 
+// Azione della barra in alto su telefono: icona sopra un'etichetta corta,
+// come nel menù (PhoneApp.jsx, TopBarButton). href = collegamento.
+export function BarAction({ icon: Icon, label, onClick, href }) {
+  const style = {
+    minWidth: 56, minHeight: TOUCH, padding: "2px 6px", borderRadius: 12, border: "none", background: "none",
+    color: "var(--ink-soft)", fontSize: 12, fontWeight: 600, cursor: "pointer", flexShrink: 0, textDecoration: "none",
+    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", gap: 2,
+  };
+  return href
+    ? <a href={href} className="hc-btn" style={style}><Icon size={22} aria-hidden="true" /> {label}</a>
+    : <button type="button" onClick={onClick} className="hc-btn" style={style}><Icon size={22} aria-hidden="true" /> {label}</button>;
+}
+
+// Su telefono (dentro PhoneShell) la barra in alto è quella del menù:
+// titolo della sezione, chi è collegato, "Sala" (torna al menù) ed "Esci".
+function PhoneTopBar({ title, onBack, right, shell }) {
+  return (
+    <header className="hc-no-print" data-testid="phone-top-bar" style={{
+      position: "sticky", top: 0, zIndex: 20, background: "var(--card)", borderBottom: "1px solid var(--line)",
+      padding: "env(safe-area-inset-top) 8px 0 12px",
+    }}>
+      <div style={{ height: TOP_BAR_HEIGHT, display: "flex", alignItems: "center", gap: 4 }}>
+        {onBack && (
+          <button type="button" onClick={onBack} aria-label="Torna indietro" className="hc-btn" style={{
+            width: 44, height: 44, marginLeft: -6, border: "none", background: "none", borderRadius: 12, color: "var(--ink)",
+            display: "inline-flex", alignItems: "center", justifyContent: "center", cursor: "pointer", flexShrink: 0,
+          }}><ArrowLeft size={22} /></button>
+        )}
+        <div style={{ flex: 1, minWidth: 0, paddingLeft: onBack ? 0 : 4 }}>
+          <div className="hc-display" style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.15, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>{title}</div>
+          <div style={{ fontSize: 13, color: "var(--ink-soft)", whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+            {shell.name}{shell.roleLabel ? ` · ${shell.roleLabel}` : ""}
+          </div>
+        </div>
+        {right}
+        <BarAction href={MENU_STAFF_URL} icon={UtensilsCrossed} label="Sala" />
+        <BarAction onClick={shell.onLogout} icon={LogOut} label="Esci" />
+      </div>
+    </header>
+  );
+}
+
 export function TopBar({ title, onBack, right }) {
+  const shell = useShell();
+  if (shell?.phone) return <PhoneTopBar title={title} onBack={onBack} right={right} shell={shell} />;
   return (
     <div className="hc-no-print" style={{
       display: "flex", alignItems: "center", justifyContent: "space-between", gap: SPACE.md,
