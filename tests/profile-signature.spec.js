@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
-import { TEST_OPERATOR } from "./test-env";
+import { TEST_OPERATOR, TEST_ADMIN, EQUIPMENT_FRIGO_CARNI } from "./test-env";
 import { resetSignatureByName } from "./firestore-cleanup";
 import { signaturePhoto, blankPhoto } from "./helpers/png";
 
@@ -55,6 +55,36 @@ test.describe("Firma nel profilo", () => {
       return ctx.getImageData(2, 2, 1, 1).data[3];
     });
     expect(alpha).toBe(0);
+  });
+
+  // Nel report la firma ha la misura di una firma su carta (PrintReport.jsx,
+  // .hc-print-signature): ben più alta del nome stampato accanto.
+  test("nel report stampato la firma è grande, non alta quanto il nome", async ({ page, browser }) => {
+    await page.goto("/?sezione=temperature");
+    await staffLogin(page, TEST_OPERATOR);
+    await page.getByRole("button", { name: "Cucina" }).click();
+    const card = page.locator(".hc-card", { hasText: EQUIPMENT_FRIGO_CARNI }).first();
+    await card.getByPlaceholder("°C").fill("2.7");
+    await card.getByRole("button", { name: /registra/i }).click();
+    await expect(card).toContainText("2,7");
+
+    const admin = await browser.newContext();
+    const adminPage = await admin.newPage();
+    await adminPage.goto("/?sezione=report");
+    await staffLogin(adminPage, TEST_ADMIN);
+    const popupPromise = admin.waitForEvent("page");
+    await adminPage.getByRole("button", { name: /genera pdf/i }).click();
+    const popup = await popupPromise;
+    const sig = popup.getByRole("img", { name: "Firma di Operatore di test" }).first();
+    await expect(sig).toBeVisible({ timeout: 15_000 });
+    const sizes = await sig.evaluate((img) => {
+      const person = img.closest(".hc-print-signoff-person");
+      const name = person?.querySelector(".hc-print-reading-meta") || img.ownerDocument.querySelector(".hc-print-reading-meta");
+      return { h: img.getBoundingClientRect().height, font: parseFloat(getComputedStyle(name).fontSize) };
+    });
+    expect(sizes.h).toBeGreaterThanOrEqual(44);
+    expect(sizes.h).toBeGreaterThan(sizes.font * 3);
+    await admin.close();
   });
 
   test("un'immagine senza tratto viene rifiutata con un messaggio chiaro", async ({ page }) => {

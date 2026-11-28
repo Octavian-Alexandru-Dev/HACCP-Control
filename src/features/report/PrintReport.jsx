@@ -362,8 +362,11 @@ function PrintStyle() {
       th, td { text-align: left; padding: 5px 6px; border-bottom: 1px solid #ddd; vertical-align: middle; }
       th { font-size: 10px; text-transform: uppercase; letter-spacing: 0.4px; color: #5B6660; border-bottom: 1.5px solid #1A1A1A; }
       .hc-print-row-alert td { font-weight: 600; }
-      .hc-print-signature { height: 26px; display: flex; align-items: center; }
-      .hc-print-signature img { max-height: 24px; max-width: 90px; }
+      /* Firma (600×200, già ritagliata sul tratto): alta come una firma su
+         carta, circa 13 mm, ben più grande del nome stampato accanto (11px).
+         Nelle colonne strette si restringe in proporzione. */
+      .hc-print-signature { min-height: 48px; display: flex; align-items: center; }
+      .hc-print-signature img { display: block; height: 48px; width: auto; max-width: 100%; object-fit: contain; }
       .hc-print-signature-placeholder { font-size: 10px; font-style: italic; color: #999; }
       .hc-print-header { display: grid; grid-template-columns: auto 1fr; column-gap: 16px; align-items: center; }
       .hc-print-logo { grid-row: span 3; max-height: 64px; max-width: 160px; object-fit: contain; }
