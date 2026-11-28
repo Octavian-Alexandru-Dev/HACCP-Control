@@ -41,4 +41,27 @@ test.describe("Build di produzione", () => {
     await expect(page.getByTestId("sync-banner")).toContainText(/offline/i);
     await context.setOffline(false);
   });
+  // Area privata: fuori dai motori di ricerca, ma con icona, anteprima e
+  // installazione sul telefono come un'app (index.html, public/).
+  test("fuori dai motori di ricerca, con icona, manifest e zoom consentito", async ({ page, request }) => {
+    const robots = await request.get(`${PROD}/robots.txt`);
+    expect(robots.ok()).toBe(true);
+    expect(await robots.text()).toMatch(/User-agent: \*\s+Disallow: \/\s*$/m);
+
+    await page.goto(`${PROD}/`);
+    await expect(page).toHaveTitle("HACCP — Fattoria della Piana");
+    await expect(page.locator('meta[name="robots"]')).toHaveAttribute("content", /noindex/);
+    await expect(page.locator('meta[name="description"]')).toHaveAttribute("content", /HACCP/);
+    // Si può ingrandire con due dita (accessibilità).
+    await expect(page.locator('meta[name="viewport"]')).not.toHaveAttribute("content", /maximum-scale|user-scalable=no/);
+
+    const manifest = await (await request.get(`${PROD}/manifest.webmanifest`)).json();
+    expect(manifest.short_name).toBe("HACCP");
+    expect(manifest.display).toBe("standalone");
+    for (const href of [...manifest.icons.map((i) => i.src), "/favicon-32.png", "/apple-touch-icon.png"]) {
+      const res = await request.get(`${PROD}${href}`);
+      expect(res.ok(), href).toBe(true);
+      expect(res.headers()["content-type"], href).toContain("image/png");
+    }
+  });
 });

@@ -1,0 +1,4 @@
+# HACCP Control è l'area privata dell'autocontrollo (registri, personale):
+# non va nei motori di ricerca. La pagina pubblica è il menù.
+User-agent: *
+Disallow: /
