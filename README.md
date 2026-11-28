@@ -280,7 +280,7 @@ guidato**: una domanda per volta con due pulsanti grandi Sì / No.
 
 Cotture, abbattimento, decongelamento, olio di frittura, accettazione
 merce, manutenzioni, infestanti, non conformità, formazione e rifiuti
-condividono un unico motore (`src/registers.js` + `src/RegisterView.jsx`).
+condividono un unico motore (`src/core/registers.js` + `src/features/registers/RegisterView.jsx`).
 Ogni registro è **solo una definizione dichiarativa**: campi (testo,
 numero, data, scelta, spunta, fornitore, lotto con suggerimenti dal
 magazzino), piano di appartenenza e regola di conformità. Da questa
@@ -448,7 +448,7 @@ Nome, ruolo e **firma**, salvata **direttamente nel database**
 
 - **firma sullo schermo** con il dito o il mouse, oppure **foto** della
   firma su un foglio;
-- l'immagine viene ripulita nel browser (`src/imageTools.js`): margini
+- l'immagine viene ripulita nel browser (`src/ui/imageTools.js`): margini
   tolti, sfondo chiaro reso trasparente, tratto centrato in un riquadro
   **allungato 600×200** (3:1, la forma di una firma), salvata in **PNG
   senza perdita** e sotto i 400 KB (il limite di un documento Firestore è
@@ -530,7 +530,7 @@ messaggio dedicato invece dell'app.
 
 ## Piani Base / Pro e moduli attivi
 
-Ogni registro appartiene a un piano (`plan` in `src/registers.js`). In
+Ogni registro appartiene a un piano (`plan` in `src/core/registers.js`). In
 **Anagrafica → Moduli attivi** l'admin accende o spegne i singoli registri.
 Uno spento sparisce dalla dashboard, ma le voci già registrate restano nei
 report. Serve sia a proporre il prodotto in due piani commerciali, sia a
@@ -543,8 +543,8 @@ registro olio). Un modulo mai configurato è attivo.
 
 Gli stessi temi del menù digitale, perché chi passa dalla cassa al tablet
 HACCP si ritrovi a casa. Il predefinito è **Essenziale**; ognuno può
-sceglierne un altro in Impostazioni (`src/themes.js`: colori chiari e
-scuri di ogni tema, `src/appearance.js`: scelta corrente). Essenziale:
+sceglierne un altro in Impostazioni (`src/ui/themes.js`: colori chiari e
+scuri di ogni tema, `src/ui/appearance.js`: scelta corrente). Essenziale:
 
 - **sfondo bianco**, testo quasi nero, un solo colore d'accento
   terracotta, font **Roboto**;
@@ -561,7 +561,7 @@ scuri di ogni tema, `src/appearance.js`: scelta corrente). Essenziale:
   testo dei pulsanti ≥ 4,5:1);
 - `prefers-reduced-motion` rispettato, focus da tastiera visibile.
 
-Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
+Token e componenti condivisi sono in `src/ui/shared.jsx`: `TOKENS`, `STATUS`,
 `TYPE`, `SPACE`, `Field` (etichetta collegata via `htmlFor`),
 `PrimaryButton`, `StatusPill`, `Chip`, `TopBar`, `EmptyState`.
 
@@ -789,6 +789,31 @@ I **progetti Firebase sono separati** di proposito: una regola sbagliata o
 un incidente in uno non può mai toccare l'altro, e i due prodotti restano
 deployabili e vendibili separatamente. Gli account staff vanno creati in
 entrambi, con le stesse credenziali per comodità.
+
+## Struttura del codice
+
+```
+src/
+  main.jsx            avvio (service worker, tema)
+  app/                guscio: App, barra laterale, stato di sincronizzazione
+  firebase/           collegamento ad Auth e Firestore (emulatore nei test)
+  ui/                 componenti comuni, icone, temi, immagini, logo
+  staff/              chi è collegato: ruolo (haccpStaff/{uid}), profilo, firma
+  core/               logica pura senza Firebase né React (la usa anche il bot)
+  features/
+    temperature/      rilevazione temperature
+    cleaning/         piano pulizie
+    registers/        registri a modulo e check-list
+    traceability/     accettazione merce, lotti, produzioni, etichette
+    catalog/          articoli, ricette, fornitori
+    report/           report e stampa
+    plan/             piano HACCP importato
+    dashboard/        home
+    admin/            anagrafica (zone, apparecchiature)
+    settings/         impostazioni, logo, backup
+    guide/            guida
+    demo/             dati demo
+```
 
 ## Deploy
 

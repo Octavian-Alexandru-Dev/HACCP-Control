@@ -21,8 +21,8 @@ import { normalizeIngredients, recipeAllergens, recipeCost, scaleIngredients, al
 import {
   buildRegisterEntry, buildLot, buildTemperatureLog, buildCleaningLog, buildProduction, isOutOfRange, slotForTime,
 } from "../src/core/records.js";
-import { allRegisters, initialValues, missingRequired, mergeLimits, displayValue } from "../src/registers.js";
-import { effectiveControls, buildSchedule } from "../src/schedule.js";
+import { allRegisters, initialValues, missingRequired, mergeLimits, displayValue } from "../src/core/registers.js";
+import { effectiveControls, buildSchedule } from "../src/core/schedule.js";
 import { slotLabel, columnForLog } from "../src/core/temperatureGrid.js";
 import { checklistMissing, checklistReasons, checklistCorrectiveNote, checklistAnomalies } from "../src/core/checklists.js";
 

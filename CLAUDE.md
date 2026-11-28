@@ -63,7 +63,7 @@ Note:
   altri spec. Il piano di test elenca tutti i registri dell'app come
   controlli "al bisogno" per non nasconderne nessuno.
 - Il formato del piano HACCP è un contratto con l'agente esterno:
-  se cambi `src/plan.js` (validazione) aggiorna anche
+  se cambi `src/features/plan/plan.js` (validazione) aggiorna anche
   `docs/piano-haccp.schema.json`, `docs/piano-haccp.md` e l'esempio.
 - Calendario: mai linguaggio di "ritardo" (Da fare / Fatto), vale per
   tutto `schedule.js` e `Dashboard.jsx`, non solo per le pulizie.
@@ -103,7 +103,7 @@ Note:
   PDF), aspettala dal server con `expect.poll` e un helper di
   `tests/firestore-cleanup.js` (es. `countRegisterEntriesByType`).
 - Firma e logo stanno in Firestore come PNG in data URL già ridotti da
-  `src/imageTools.js` (firma 600×200, logo ≤ 600×240, < 400 KB): non
+  `src/ui/imageTools.js` (firma 600×200, logo ≤ 600×240, < 400 KB): non
   reintrodurre servizi di immagini esterni né salvare l'originale.
 - Check-list a domande (`kind: "checklist"` in registers.js, domande in
   `src/core/checklists.js`): percorso in `ChecklistWizard.jsx`, griglia
@@ -115,7 +115,7 @@ Note:
   gestisce anche le letture vecchie (apertura/metà giornata/chiusura).
   I momenti del piano (apertura/servizio/chiusura) restano: sono il
   contratto con l'agente esterno, mappati in `MOMENT_TO_SLOT`.
-- Temi (`src/themes.js`): gli stessi del menù (stessi id), ognuno con
+- Temi (`src/ui/themes.js`): gli stessi del menù (stessi id), ognuno con
   `light` e `dark`; i colori arrivano ai componenti solo come variabili
   CSS (`var(--bg)`, `var(--font-body)`…) scritte da GlobalStyle. Niente
   colori fissi nelle schermate dell'app (le schede di stampa invece sì,

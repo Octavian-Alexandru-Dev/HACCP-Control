@@ -6,7 +6,7 @@ import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_ADMIN, TEST_OPERATOR } from "./test-env";
 import { resetAppearanceByName, appearanceByName } from "./firestore-cleanup";
-import { THEMES, MODES, contrastRatio, appearanceCss, normalizeAppearance } from "../src/themes.js";
+import { THEMES, MODES, contrastRatio, appearanceCss, normalizeAppearance } from "../src/ui/themes.js";
 
 const MENU_THEMES = ["rustica", "ciro", "uliveto", "minimal", "bianco_terracotta", "bianco_oliva", "bianco_vino"];
 

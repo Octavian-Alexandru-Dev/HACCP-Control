@@ -5,7 +5,7 @@ import {
 import {
   CHECKLIST_INIZIO_LAVORO as CL, checklistAnomalies, checklistMissing, checklistReasons, checklistCorrectiveNote, isAnomaly, weekStart,
 } from "../src/core/checklists.js";
-import { registerById } from "../src/registers.js";
+import { registerById } from "../src/core/registers.js";
 
 // Logica pura delle schede del manuale (senza browser): griglia delle
 // temperature (colonne 10/13/18/21, una riga per giorno e apparecchio) e
