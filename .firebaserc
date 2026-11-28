@@ -1,7 +1,22 @@
 {
   "projects": {
-    "default": "hccp-control"
+    "default": "menu-masseria-della-pian"
   },
-  "targets": {},
+  "targets": {
+    "menu-masseria-della-pian": {
+      "hosting": {
+        "haccp": [
+          "haccp-masseria-della-piana"
+        ]
+      }
+    },
+    "demo-haccp-test": {
+      "hosting": {
+        "haccp": [
+          "demo-haccp-test"
+        ]
+      }
+    }
+  },
   "etags": {}
 }
