@@ -80,7 +80,7 @@ test.describe("Firma nel profilo", () => {
     const sizes = await sig.evaluate((img) => {
       const person = img.closest(".hc-print-signoff-person");
       const name = person?.querySelector(".hc-print-reading-meta") || img.ownerDocument.querySelector(".hc-print-reading-meta");
-      return { h: img.getBoundingClientRect().height, font: parseFloat(getComputedStyle(name).fontSize) };
+      return { h: img.getBoundingClientRect().height, font: parseFloat(globalThis.getComputedStyle(name).fontSize) };
     });
     expect(sizes.h).toBeGreaterThanOrEqual(44);
     expect(sizes.h).toBeGreaterThan(sizes.font * 3);

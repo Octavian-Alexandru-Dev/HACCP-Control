@@ -40,7 +40,7 @@ test.describe("Telefono: barre come nel menù", () => {
     if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/haccp-phone-pulizie.png` });
 
     // La barra in basso non copre il contenuto in fondo alla pagina.
-    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    const overflow = await page.evaluate(() => globalThis.document.documentElement.scrollWidth - globalThis.document.documentElement.clientWidth);
     expect(overflow).toBeLessThanOrEqual(0);
     void testInfo;
   });
