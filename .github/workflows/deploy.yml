@@ -87,3 +87,36 @@ jobs:
         run: npx firebase-tools@13 deploy --only firestore:rules,firestore:indexes,hosting:haccp --project menu-masseria-della-pian --non-interactive
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+
+  # Un push qui pubblica anche il menù (stesso progetto, sito predefinito),
+  # così le due app escono sempre insieme. Le regole unite le ha già
+  # pubblicate il job "deploy"; qui solo il sito del menù.
+  deploy-menu:
+    needs: deploy
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: Octavian-Alexandru-Dev/masseria-menu-firebase
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - run: npm run build
+        env:
+          VITE_FIREBASE_API_KEY: ${{ secrets.MENU_VITE_FIREBASE_API_KEY }}
+          VITE_FIREBASE_AUTH_DOMAIN: ${{ secrets.MENU_VITE_FIREBASE_AUTH_DOMAIN }}
+          VITE_FIREBASE_PROJECT_ID: ${{ secrets.MENU_VITE_FIREBASE_PROJECT_ID }}
+          VITE_FIREBASE_STORAGE_BUCKET: ${{ secrets.MENU_VITE_FIREBASE_STORAGE_BUCKET }}
+          VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.MENU_VITE_FIREBASE_MESSAGING_SENDER_ID }}
+          VITE_FIREBASE_APP_ID: ${{ secrets.MENU_VITE_FIREBASE_APP_ID }}
+          VITE_CLOUDINARY_CLOUD_NAME: ${{ secrets.MENU_VITE_CLOUDINARY_CLOUD_NAME }}
+          VITE_CLOUDINARY_UPLOAD_PRESET: ${{ secrets.MENU_VITE_CLOUDINARY_UPLOAD_PRESET }}
+      - name: Chiave del service account
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MENU }}' > "${{ runner.temp }}/firebase-sa.json"
+      - name: Deploy del sito del menù
+        run: npx firebase-tools@13 deploy --only hosting --project menu-masseria-della-pian --non-interactive
+        env:
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
