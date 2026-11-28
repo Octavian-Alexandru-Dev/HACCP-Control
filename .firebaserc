@@ -1,6 +1,6 @@
 {
   "projects": {
-    "default": "haccp-control-REPLACE-ME"
+    "default": "hccp-control"
   },
   "targets": {},
   "etags": {}
