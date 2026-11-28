@@ -4,7 +4,7 @@
 //
 // Personalizzabile da ogni utente in Impostazioni (NavPrefsEditor,
 // Settings.jsx): ordine delle voci dentro ogni gruppo e voci nascoste,
-// salvati nel suo staff/{uid}.navPrefs. Le preferenze di uno non cambiano
+// salvati nel suo haccpStaff/{uid}.navPrefs. Le preferenze di uno non cambiano
 // la barra degli altri; "Ripristina" torna all'ordine predefinito. Una voce
 // nascosta resta raggiungibile da Home (calendario, avvisi) e via URL: si
 // toglie solo dalla barra. Le voci `pinned` (Impostazioni) non si possono

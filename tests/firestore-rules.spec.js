@@ -24,7 +24,7 @@ async function as(account) {
   const db = getFirestore(app);
   connectFirestoreEmulator(db, "localhost", 8080);
   const cred = await signInWithEmailAndPassword(auth, account.email, account.password);
-  const staff = await getDoc(doc(db, "staff", cred.user.uid));
+  const staff = await getDoc(doc(db, "haccpStaff", cred.user.uid));
   return { db, uid: cred.user.uid, name: staff.data()?.name };
 }
 
@@ -46,14 +46,14 @@ test.describe("Regole di sicurezza", () => {
   test("chi non è nel personale non legge e non scrive nulla", async () => {
     await denied(getDoc(doc(noRole.db, "zones", "zone-cucina")));
     await denied(setDoc(doc(collection(noRole.db, "temperatureLogs")), reading(noRole, { userName: "Nessuno" })));
-    await denied(setDoc(doc(noRole.db, "staff", noRole.uid), { name: "Io", role: "admin" }));
+    await denied(setDoc(doc(noRole.db, "haccpStaff", noRole.uid), { name: "Io", role: "admin" }));
   });
 
   test("il ruolo lo assegna solo un admin; del proprio profilo si cambiano solo le preferenze", async () => {
-    await denied(updateDoc(doc(op.db, "staff", op.uid), { role: "admin" }));
-    await denied(updateDoc(doc(op.db, "staff", op.uid), { name: "Altro nome" }));
-    await allowed(updateDoc(doc(op.db, "staff", op.uid), { appearance: { theme: "minimal", mode: "auto" } }));
-    await denied(updateDoc(doc(op.db, "staff", admin.uid), { role: "operatore" }));
+    await denied(updateDoc(doc(op.db, "haccpStaff", op.uid), { role: "admin" }));
+    await denied(updateDoc(doc(op.db, "haccpStaff", op.uid), { name: "Altro nome" }));
+    await allowed(updateDoc(doc(op.db, "haccpStaff", op.uid), { appearance: { theme: "minimal", mode: "auto" } }));
+    await denied(updateDoc(doc(op.db, "haccpStaff", admin.uid), { role: "operatore" }));
   });
 
   test("l'anagrafica e le impostazioni le scrive solo l'admin", async () => {

@@ -5,7 +5,7 @@
 // compilate voci che non lo sono: autore, data e ora restano sempre quelli
 // reali dell'inserimento.
 //
-// La firma si salva direttamente nel database (staff/{uid}.signatureUrl,
+// La firma si salva direttamente nel database (haccpStaff/{uid}.signatureUrl,
 // PNG in data URL): da una foto o disegnata con il dito sullo schermo,
 // ripulita e ridotta da imageTools.js a un riquadro allungato 600×200.
 import React, { useState, useRef, useEffect } from "react";

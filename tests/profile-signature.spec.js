@@ -4,7 +4,7 @@ import { TEST_OPERATOR } from "./test-env";
 import { resetSignatureByName } from "./firestore-cleanup";
 import { signaturePhoto, blankPhoto } from "./helpers/png";
 
-// Firma salvata direttamente nel database (staff/{uid}.signatureUrl): PNG
+// Firma salvata direttamente nel database (haccpStaff/{uid}.signatureUrl): PNG
 // senza perdita, riquadro allungato 600×200, margini e sfondo tolti.
 // Seriale: i test cambiano la firma dello stesso account.
 test.describe.configure({ mode: "serial" });

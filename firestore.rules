@@ -4,7 +4,7 @@ rules_version = '2';
 // (accessi consentiti e negati per ogni ruolo) contro l'emulatore.
 //
 // Principi:
-// - Conta solo chi ha un documento staff/{uid} con un ruolo: un account
+// - Conta solo chi ha un documento haccpStaff/{uid} con un ruolo: un account
 //   creato con la registrazione pubblica di Firebase Auth, senza staff, non
 //   legge e non scrive nulla.
 // - Il ruolo lo assegna solo un admin; ognuno può cambiare del proprio
@@ -30,7 +30,7 @@ service cloud.firestore {
     }
 
     function staffPath() {
-      return /databases/$(database)/documents/staff/$(request.auth.uid);
+      return /databases/$(database)/documents/haccpStaff/$(request.auth.uid);
     }
 
     function staffData() {
@@ -85,7 +85,7 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    match /staff/{uid} {
+    match /haccpStaff/{uid} {
       allow read: if (signedIn() && request.auth.uid == uid) || isStaff();
       allow create, delete: if isAdmin();
       allow update: if isAdmin()

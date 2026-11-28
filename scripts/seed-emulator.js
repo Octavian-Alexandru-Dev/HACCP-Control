@@ -17,7 +17,7 @@ connectAuthEmulator(auth, "http://localhost:9099", { disableWarnings: true });
 export const SEED_ACCOUNTS = {
   admin: { email: "admin@test.local", password: "Test1234!", name: "Valentin", role: "admin" },
   operatore: { email: "operatore@test.local", password: "Test1234!", name: "Operatore di test", role: "operatore" },
-  // Nessun documento staff/{uid}: usato per testare lo stato "no-role" di
+  // Nessun documento haccpStaff/{uid}: usato per testare lo stato "no-role" di
   // useStaffSession (staff-shared.jsx).
   noRole: { email: "norole@test.local", password: "Test1234!" },
   // Solo per la pulizia tra un test e l'altro (tests/firestore-cleanup.js):
@@ -158,7 +158,7 @@ async function main() {
     uids[key] = uid;
     if (account.role) {
       const staff = { name: account.name, role: account.role, ...(account.demoMode ? { demoMode: true } : {}) };
-      await withRetry(() => adminSet(`staff/${uid}`, staff));
+      await withRetry(() => adminSet(`haccpStaff/${uid}`, staff));
     }
   }
   // L'emulatore è un ambiente di demo: la modalità demo può sbloccare le modifiche.

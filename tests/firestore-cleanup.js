@@ -104,24 +104,24 @@ export async function writeLateTemperatureLog({ equipmentId, zoneId, value, minu
 }
 
 // Riporta all'ordine predefinito la barra laterale di un utente (navPrefs
-// nel suo staff/{uid}), cercato per nome. Usato da home-nav.spec.js.
+// nel suo haccpStaff/{uid}), cercato per nome. Usato da home-nav.spec.js.
 export async function resetNavPrefsByName(name) {
   const { updateDoc } = await import("firebase/firestore");
   try {
     await ensureSignedIn();
-    const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+    const snap = await getDocs(query(collection(db, "haccpStaff"), where("name", "==", name)));
     await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { navPrefs: null })));
   } catch (err) {
     console.error("[test cleanup] Reset navPrefs fallito:", err.message || err);
   }
 }
-// Riporta al tema predefinito un utente (appearance nel suo staff/{uid}),
+// Riporta al tema predefinito un utente (appearance nel suo haccpStaff/{uid}),
 // cercato per nome. Usato da settings.spec.js.
 export async function resetAppearanceByName(name) {
   const { updateDoc } = await import("firebase/firestore");
   try {
     await ensureSignedIn();
-    const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+    const snap = await getDocs(query(collection(db, "haccpStaff"), where("name", "==", name)));
     await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { appearance: null })));
   } catch (err) {
     console.error("[test cleanup] Reset appearance fallito:", err.message || err);
@@ -131,7 +131,7 @@ export async function resetAppearanceByName(name) {
 // Aspetto salvato sul server per un utente (settings.spec.js).
 export async function appearanceByName(name) {
   await ensureSignedIn();
-  const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+  const snap = await getDocs(query(collection(db, "haccpStaff"), where("name", "==", name)));
   return snap.docs[0]?.data().appearance || null;
 }
 
@@ -150,7 +150,7 @@ export async function resetSignatureByName(name) {
   const { updateDoc } = await import("firebase/firestore");
   try {
     await ensureSignedIn();
-    const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+    const snap = await getDocs(query(collection(db, "haccpStaff"), where("name", "==", name)));
     await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { signatureUrl: null })));
   } catch (err) {
     console.error("[test cleanup] Reset firma fallito:", err.message || err);
@@ -181,7 +181,7 @@ export async function countRegisterEntriesByType(type) {
 export async function setDemoModeByName(name, enabled) {
   const { updateDoc } = await import("firebase/firestore");
   await ensureSignedIn();
-  const snap = await getDocs(query(collection(db, "staff"), where("name", "==", name)));
+  const snap = await getDocs(query(collection(db, "haccpStaff"), where("name", "==", name)));
   await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { demoMode: !!enabled })));
 }
 
@@ -193,7 +193,7 @@ export async function writeTemperatureLogAs({ authorName, equipmentId, zoneId, v
   const { doc, setDoc, deleteDoc, Timestamp } = await import("firebase/firestore");
   const { slotForTime } = await import("../src/core/temperatureGrid.js");
   await ensureSignedIn();
-  const staff = await getDocs(query(collection(db, "staff"), where("name", "==", authorName)));
+  const staff = await getDocs(query(collection(db, "haccpStaff"), where("name", "==", authorName)));
   const at = Timestamp.fromDate(new Date(Date.now() - minutesAgo * 60_000));
   const ref = doc(collection(db, "temperatureLogs"));
   await setDoc(ref, {

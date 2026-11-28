@@ -122,10 +122,10 @@ Note:
   sempre su bianco). `tests/settings.spec.js` verifica i contrasti AA di
   ogni tema: un tema nuovo deve passarli.
 - Le impostazioni personali (tema, menu laterale) stanno in
-  `staff/{uid}` (`appearance`, `navPrefs`) e si modificano in
+  `haccpStaff/{uid}` (`appearance`, `navPrefs`) e si modificano in
   Impostazioni (`Settings.jsx`), non nella barra laterale.
 - Sicurezza (`firestore.rules`, provate da `tests/firestore-rules.spec.js`):
-  conta solo chi ha `staff/{uid}` con un ruolo; anagrafica e impostazioni
+  conta solo chi ha `haccpStaff/{uid}` con un ruolo; anagrafica e impostazioni
   le scrive solo l'admin; le voci dei registri sono firmate da chi è
   collegato (`userId`, `userName` = nome del profilo), `createdAt` = ora del
   server, correggibili solo dall'autore entro 15 minuti (campi `editedAt`,
@@ -174,24 +174,29 @@ Note:
 
 # Deploy — firestore.rules e firestore.indexes.json
 
-A differenza del progetto gemello (menù digitale), **questo repo non ha
-ancora una pipeline CI/CD**: nessun deploy automatico su push a `main`. Il
-primo deploy (e ogni deploy successivo) va fatto a mano con Firebase CLI
-autenticato — vedi README.md → "Deploy".
+L'HACCP vive nel **progetto Firebase del menù** (`menu-masseria-della-pian`,
+stessi account Auth = accesso unificato), su un sito suo: target hosting
+`haccp` → sito `haccp-masseria-della-piana` (dominio
+`haccp.masseria-della-piana.it`). Deploy automatico a ogni push su `main`
+(`.github/workflows/deploy.yml`): lint + E2E, poi
+`firebase deploy --only firestore:rules,firestore:indexes,hosting:haccp`.
+Mai `--only hosting` senza target: pubblicherebbe sopra il sito del menù.
 
-Se in futuro viene aggiunta una GitHub Action che deploya `hosting`, **non
-basta** che deployi anche `firestore:rules`: alcune query di questo
-progetto (`fetchLogsInRange`/`fetchCleaningLogsInRange` in
-`src/temperatureLogs.js`/`src/cleaningLogs.js`, usate dall'esportazione
-report) filtrano per `zoneId`/`equipmentId` insieme a un range su
-`createdAt`, il che richiede un indice composito — vedi
-`firestore.indexes.json`. Una rule non deployata fallisce in modo silenzioso
-con `permission-denied`; un indice mancante fallisce altrettanto
-silenziosamente con un errore di query che arriva solo quando qualcuno prova
-davvero a generare un report con un filtro per zona o apparecchio — mai
-nell'emulatore, che costruisce gli indici al volo. Qualunque automazione di
-deploy va aggiornata per includere **entrambi**:
-`firebase deploy --only firestore:rules,firestore:indexes,hosting`.
+Il database (default, `nam5`) è condiviso con il menù e ha **un solo file di
+regole**. `scripts/merge-rules.js` unisce `masseria-menu-firebase/firestore.rules`
+e `firestore.rules` di questo repo, ognuno nel suo blocco `match /databases/...`
+con le sue funzioni; lo fanno entrambi i workflow (menù e HACCP), e i test E2E
+qui girano già con le regole unite. I permessi di blocchi diversi si
+**sommano**: nessuna collezione può comparire in entrambe le app (lo script
+si ferma). Per questo lo staff dell'HACCP è `haccpStaff/{uid}`, non `staff`
+(che è del menù). Una collezione nuova va scelta con un nome che il menù non usa.
+Non pubblicare mai a mano `firestore.rules` di questo repo da solo: toglierebbe
+le regole del menù (stesso discorso al contrario).
+
+Gli indici compositi servono ancora (vedi `firestore.indexes.json`): alcune
+query dei report filtrano per `zoneId`/`equipmentId` con un range, e un indice
+mancante fallisce in silenzio solo in produzione (l'emulatore li costruisce al
+volo).
 
 # Working directory
 

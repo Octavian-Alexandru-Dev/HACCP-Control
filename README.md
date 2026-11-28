@@ -142,13 +142,13 @@ fonte (manuale o predefinito), registri aggiuntivi, documenti e scadenze.
     Uliveto, Notte di Cirò) con anteprima dei colori, e **Automatico /
     Chiaro / Scuro** (ogni tema ha la sua versione scura; Notte di Cirò è
     sempre scuro). Si applica subito, senza "Salva"; è salvato
-    sull'utente (`staff/{uid}.appearance`) e ricordato dal dispositivo,
+    sull'utente (`haccpStaff/{uid}.appearance`) e ricordato dal dispositivo,
     così si vede già nella schermata di accesso e offline. Report PDF ed
     etichette restano sempre su bianco.
   - **Menu laterale**: nascondere o mostrare le voci e cambiarne l'ordine
     dentro ogni gruppo (pulsanti su/giù da 40px, niente trascinamento:
     funziona anche al tocco). Salvato sull'utente
-    (`staff/{uid}.navPrefs`), la barra si aggiorna subito e non cambia
+    (`haccpStaff/{uid}.navPrefs`), la barra si aggiorna subito e non cambia
     quella degli altri. "Ripristina ordine predefinito" torna all'inizio.
     Una voce nascosta resta raggiungibile da Home e via URL; Impostazioni
     non si può nascondere.
@@ -444,7 +444,7 @@ dati all'esterno e non sostituisce il manuale di autocontrollo del locale.
 ### Profilo
 
 Nome, ruolo e **firma**, salvata **direttamente nel database**
-(`staff/{uid}.signatureUrl`, nessun servizio esterno):
+(`haccpStaff/{uid}.signatureUrl`, nessun servizio esterno):
 
 - **firma sullo schermo** con il dito o il mouse, oppure **foto** della
   firma su un foglio;
@@ -525,7 +525,7 @@ Pensato per il tablet in cucina con il wifi che va e viene:
 | Dati demo | | ✓ |
 
 Gli account si creano a mano: non esiste l'autoregistrazione pubblica. Un
-documento `staff/{uid}` assegna il ruolo. Un account senza ruolo vede un
+documento `haccpStaff/{uid}` assegna il ruolo. Un account senza ruolo vede un
 messaggio dedicato invece dell'app.
 
 ## Piani Base / Pro e moduli attivi
@@ -596,7 +596,7 @@ Token e componenti condivisi sono in `src/shared.jsx`: `TOKENS`, `STATUS`,
 
 | Collection | Contenuto |
 |---|---|
-| `staff/{uid}` | `name`, `role` (`admin` / `operatore`), `signatureUrl` |
+| `haccpStaff/{uid}` | `name`, `role` (`admin` / `operatore`), `signatureUrl` |
 | `zones` | `name`, `order` |
 | `equipment` | `name`, `zoneId`, `tMin`, `tMax`, `active` |
 | `temperatureLogs` | `equipmentId`, `zoneId`, `value`, `slot`, `outOfRange`, `correctiveNote`, `source` (`manual` / `sensor` / `demo`), `userId`, `userName`, `recordedAt` (ora di rilevazione, dispositivo), `createdAt` (ora di ricezione, server) |
@@ -792,13 +792,15 @@ entrambi, con le stesse credenziali per comodità.
 
 ## Deploy
 
-Non c'è ancora una pipeline CI/CD. Prima del primo deploy:
+Automatico a ogni push su `main` (`.github/workflows/deploy.yml`): lint e
+test E2E, poi regole, indici e sito. L'app sta nel progetto Firebase del menù
+(`menu-masseria-della-pian`, stessi account) sul sito
+`haccp-masseria-della-piana` → https://haccp.masseria-della-piana.it.
 
-1. crea un progetto Firebase dedicato e abilita Authentication
-   (email/password) e Firestore;
-2. aggiorna `.firebaserc` con l'id reale;
-3. `firebase deploy --only firestore:rules,firestore:indexes,hosting`:
-   regole **e** indici, perché un indice mancante fa fallire in silenzio i
-   report filtrati e lo storico dei registri;
-4. crea gli account in Authentication e i documenti `staff/{uid}` con il
-   ruolo.
+- Secrets del repo: le sei `VITE_FIREBASE_*` (web app "HACCP Control" del
+  progetto del menù) e `FIREBASE_SERVICE_ACCOUNT_MENU` (account di servizio
+  `github-haccp-deploy`, solo permessi di hosting, regole e indici).
+- Le regole pubblicate sono quelle del menù + queste, unite da
+  `scripts/merge-rules.js` (vedi CLAUDE.md → Deploy).
+- Primo accesso: un account del menù entra nell'HACCP solo con un documento
+  `haccpStaff/{uid}` con `role: "admin"` o `"operatore"`.

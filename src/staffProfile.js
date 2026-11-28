@@ -1,4 +1,4 @@
-// Firestore helpers for the authenticated user's own staff/{uid} document —
+// Firestore helpers for the authenticated user's own haccpStaff/{uid} document —
 // role (read elsewhere via staff-shared.jsx's useStaffSession) plus the
 // digital signature stamped on PDF reports (Report.jsx).
 import { doc, updateDoc, getDoc } from "firebase/firestore";
@@ -7,7 +7,7 @@ import { applyAppearance } from "./appearance";
 import { normalizeAppearance } from "./themes";
 
 export function staffDocRef(uid) {
-  return doc(db, "staff", uid);
+  return doc(db, "haccpStaff", uid);
 }
 
 export async function updateOwnSignature(uid, signatureUrl) {

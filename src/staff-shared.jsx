@@ -1,5 +1,5 @@
 // Login, session state and role gating — same shape as the digital menu's
-// staff-shared.jsx: Firebase Auth for identity, a staff/{uid} Firestore
+// staff-shared.jsx: Firebase Auth for identity, a haccpStaff/{uid} Firestore
 // document for role (admin/operatore). Accounts are created by hand by
 // whoever administers the tool, never via public self-signup, so any
 // authenticated user is trusted staff (see firestore.rules).
@@ -13,7 +13,7 @@ import CompanyLogo from "./CompanyLogo.jsx";
 
 // - "loading": don't know yet whether the user is authenticated / don't know their role yet
 // - "signed-out": no authenticated user
-// - "no-role": authenticated, but no staff/{uid} document with a valid role
+// - "no-role": authenticated, but no haccpStaff/{uid} document with a valid role
 // - "ready": authenticated and with an assigned role
 export function useStaffSession() {
   const [fbUser, setFbUser] = useState(undefined);

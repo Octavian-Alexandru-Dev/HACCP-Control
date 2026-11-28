@@ -502,10 +502,10 @@ function coerceField(ctx, field, raw, { suppliers }) {
   return String(raw ?? "").trim();
 }
 
-// Chi sta parlando: ruolo e nome dal documento staff/{uid}, come
+// Chi sta parlando: ruolo e nome dal documento haccpStaff/{uid}, come
 // useStaffSession nell'app.
 async function identify({ db, uid, email }) {
-  const staff = await db.get(`staff/${uid}`);
+  const staff = await db.get(`haccpStaff/${uid}`);
   if (!staff?.role) return null;
   return { role: staff.role, name: staff.name || email || "" };
 }

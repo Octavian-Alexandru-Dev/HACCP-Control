@@ -1,5 +1,5 @@
 // Aspetto scelto (tema + chiaro/scuro), personale per ogni utente: salvato
-// nel suo staff/{uid}.appearance e ricordato dal dispositivo (localStorage),
+// nel suo haccpStaff/{uid}.appearance e ricordato dal dispositivo (localStorage),
 // così si applica subito all'apertura, anche prima dell'accesso e offline.
 // Le preferenze di uno non cambiano l'app degli altri. Niente Firebase qui
 // (lo importa GlobalStyle, anche nelle schede di stampa): il salvataggio

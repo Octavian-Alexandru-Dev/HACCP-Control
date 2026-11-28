@@ -4,6 +4,12 @@ name: Test e deploy su Firebase
 # i test E2E contro l'emulatore (nessun dato reale): se falliscono non si
 # pubblica nulla. Il deploy include regole E indici Firestore (vedi
 # CLAUDE.md → Deploy: un indice mancante rompe i report in silenzio).
+#
+# L'HACCP vive nel progetto Firebase del menù (stessi account), su un sito
+# suo (target "haccp"). Il database ha UN solo file di regole: qui si
+# pubblicano le regole del menù + quelle dell'HACCP unite
+# (scripts/merge-rules.js), e il workflow del menù fa lo stesso. I test
+# girano già con le regole unite.
 on:
   push:
     branches: [main]
@@ -14,7 +20,7 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: deploy
+  group: firebase-menu-masseria
   cancel-in-progress: false
 
 jobs:
@@ -27,6 +33,14 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - uses: actions/checkout@v4
+        with:
+          repository: Octavian-Alexandru-Dev/masseria-menu-firebase
+          path: .menu
+          sparse-checkout: firestore.rules
+          sparse-checkout-cone-mode: false
+      - name: Regole unite menù + HACCP
+        run: node scripts/merge-rules.js .menu/firestore.rules firestore.rules firestore.rules
       - run: npm ci
       - run: npm run lint
       - run: npx playwright install --with-deps chromium
@@ -50,6 +64,14 @@ jobs:
         with:
           node-version: 20
           cache: npm
+      - uses: actions/checkout@v4
+        with:
+          repository: Octavian-Alexandru-Dev/masseria-menu-firebase
+          path: .menu
+          sparse-checkout: firestore.rules
+          sparse-checkout-cone-mode: false
+      - name: Regole unite menù + HACCP
+        run: node scripts/merge-rules.js .menu/firestore.rules firestore.rules firestore.rules
       - run: npm ci
       - run: npm run build
         env:
@@ -60,8 +82,8 @@ jobs:
           VITE_FIREBASE_MESSAGING_SENDER_ID: ${{ secrets.VITE_FIREBASE_MESSAGING_SENDER_ID }}
           VITE_FIREBASE_APP_ID: ${{ secrets.VITE_FIREBASE_APP_ID }}
       - name: Chiave del service account
-        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_HCCP_CONTROL }}' > "${{ runner.temp }}/firebase-sa.json"
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MENU }}' > "${{ runner.temp }}/firebase-sa.json"
       - name: Deploy regole, indici e hosting
-        run: npx firebase-tools@13 deploy --only firestore:rules,firestore:indexes,hosting --project hccp-control --non-interactive
+        run: npx firebase-tools@13 deploy --only firestore:rules,firestore:indexes,hosting:haccp --project menu-masseria-della-pian --non-interactive
         env:
           GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
