@@ -99,7 +99,7 @@ test.describe("Interfaccia comune del bot", () => {
       expect(code, s).not.toMatch(/from "react/);
       // Ogni import relativo cade dentro i file dichiarati (il bot copia solo quelli).
       for (const [, rel] of code.matchAll(/from "(\.[^"]+)"/g)) {
-        const target = new URL(rel, new URL(`../${s}`, import.meta.url)).pathname.split("/HACCP-Control/")[1] || "";
+        const target = new URL(rel, new URL(`../${s}`, import.meta.url)).pathname.slice(new URL("../", import.meta.url).pathname.length);
         expect(["bot/", ...files].some((f) => target === f || target.startsWith(`${f.replace(/\/$/, "")}/`) || target.startsWith("bot/")), `${s} → ${rel}`).toBe(true);
       }
     }
