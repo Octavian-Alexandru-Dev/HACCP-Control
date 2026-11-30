@@ -175,6 +175,23 @@ Note:
   conservati, elenco delle modifiche nelle note. Se cambi lo schema del
   piano, aggiornalo anche lì. Test: `plan-export.spec.js` (logica) e
   l'ultimo test di `piano-haccp.spec.js` (scarica → reimporta → stampa).
+- Allarmi push ai responsabili (`src/core/pushAlarms.js`, puro; testo dal
+  resoconto di statusReport.js): `scripts/push-alarms.js` (`npm run
+  push:alarms -- --mode mattina|sera|stato|prova [--dry-run] [--force]
+  [--roles admin,operatore]`) li manda con FCM ai dispositivi attivati in
+  Impostazioni → Notifiche (`src/features/push/push.js`, solo admin;
+  `haccpPushTokens/{sha256 del token}`), registra gli invii in
+  `haccpPushRuns` (mattina/sera una volta al giorno) e toglie i token
+  scaduti. Programmato da `.github/workflows/push-alarms.yml` (10:00 e
+  21:30 di Roma, due cron UTC per ora solare/legale, `TZ=Europe/Rome`;
+  anche a mano da Actions). Messaggi solo dati: la notifica la mostra
+  `public/sw.js` (`push`, `notificationclick`). Nell'emulatore token finto e
+  invio simulato (token `invalido-…` = scaduto). L'account di servizio del
+  workflow (`FIREBASE_SERVICE_ACCOUNT_MENU`) deve avere
+  `roles/datastore.user` e `roles/firebasecloudmessaging.admin`. Test:
+  `push-alarms.spec.js` (Chromium headless nuovo, `channel: "chromium"`:
+  quello classico nega le notifiche; push vera via CDP
+  `ServiceWorker.deliverPushMessage`).
 - Le impostazioni personali (tema, menu laterale) stanno in
   `haccpStaff/{uid}` (`appearance`, `navPrefs`) e si modificano in
   Impostazioni (`Settings.jsx`), non nella barra laterale.

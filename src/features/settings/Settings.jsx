@@ -6,7 +6,7 @@
 // Sotto, solo per gli admin, ciò che vale per tutto il locale: il manuale
 // HACCP (PlanImport.jsx) e i dati demo.
 import React, { useEffect, useState } from "react";
-import { Palette, PanelLeft, Check, Sparkles, ShieldCheck } from "lucide-react";
+import { Palette, PanelLeft, Check, Sparkles, ShieldCheck, Bell } from "lucide-react";
 import { TopBar, SecondaryButton, TYPE, SPACE } from "../../ui/shared";
 import { NavPrefsEditor } from "../../app/Navigation";
 import { useAppearance } from "../../ui/appearance";
@@ -14,6 +14,11 @@ import { saveAppearance } from "../../staff/staffProfile";
 import { DEMO_TOOLS } from "../../app/env";
 import { useInstallMode, endInstallMode } from "../../app/installMode";
 import PlanImport from "../plan/PlanImport.jsx";
+import {
+  pushSupported, needsHomeScreen, permission, deviceEnabled, enablePush, disablePush, testOnThisDevice,
+  subscribePushDevices, currentDeviceId,
+} from "../push/push";
+import { ALARM_HOURS } from "../../core/pushAlarms.js";
 
 import { THEMES, MODES, themeTokens } from "../../ui/themes";
 
@@ -141,6 +146,73 @@ function DemoSection({ onOpenDemo, session }) {
   );
 }
 
+// Notifiche push degli allarmi (src/features/push/push.js): solo per i
+// responsabili (admin), per dispositivo. Gli allarmi li manda
+// scripts/push-alarms.js, programmato in .github/workflows/push-alarms.yml.
+function PushSection({ session }) {
+  const [on, setOn] = useState(null); // null = verifica in corso
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+  const [devices, setDevices] = useState([]);
+  const supported = pushSupported();
+  const blocked = permission() === "denied";
+
+  useEffect(() => { deviceEnabled().then(setOn); }, []);
+  useEffect(() => subscribePushDevices(setDevices, (err) => console.error("[notifiche] Dispositivi non letti:", err)), []);
+
+  const act = (fn, done) => {
+    setBusy(true); setError(""); setMessage("");
+    fn().then(done).catch((err) => {
+      console.error("[notifiche]", err);
+      setError(err?.message && !err.code ? err.message : "Non riuscito: controlla la connessione e riprova.");
+    }).finally(() => setBusy(false));
+  };
+  const enable = () => act(() => enablePush(session), () => { setOn(true); setMessage("Attivate: gli allarmi arriveranno su questo dispositivo."); });
+  const disable = () => act(disablePush, () => { setOn(false); setMessage("Disattivate su questo dispositivo."); });
+  const test = () => act(testOnThisDevice, () => setMessage("Notifica di prova mostrata: se non la vedi, controlla le notifiche del sistema."));
+
+  const mine = currentDeviceId();
+  const hint = `Allarmi ai responsabili, solo se manca qualcosa: alle ${ALARM_HOURS.mattina} cosa è rimasto da fare ieri, alle ${ALARM_HOURS.sera} cosa resta da fare oggi. Si attivano su ogni telefono o computer che deve riceverli.`;
+
+  return (
+    <Section icon={Bell} title="Notifiche" hint={hint}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, alignItems: "flex-start" }}>
+        <p data-testid="push-state" style={{ fontSize: TYPE.body, margin: 0, fontWeight: 600 }}>
+          {!supported ? "Questo browser non riceve notifiche."
+            : on === null ? "Verifica in corso…"
+              : on ? "Attive su questo dispositivo." : blocked ? "Bloccate per questo sito nelle impostazioni del browser." : "Non attive su questo dispositivo."}
+        </p>
+        {supported && needsHomeScreen() && (
+          <p style={{ fontSize: TYPE.small, color: "var(--ink-soft)", margin: 0 }}>
+            Su iPhone e iPad: Condividi → «Aggiungi alla schermata Home», poi apri l'app da lì e attiva le notifiche.
+          </p>
+        )}
+        {supported && on !== null && (
+          <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
+            {on
+              ? <SecondaryButton onClick={disable} disabled={busy}>Disattiva su questo dispositivo</SecondaryButton>
+              : <SecondaryButton onClick={enable} disabled={busy}><Bell size={15} /> Attiva su questo dispositivo</SecondaryButton>}
+            {on && <SecondaryButton onClick={test} disabled={busy}>Prova su questo dispositivo</SecondaryButton>}
+          </div>
+        )}
+        {message && <p role="status" style={{ fontSize: TYPE.small, margin: 0 }}>{message}</p>}
+        {error && <p role="alert" style={{ fontSize: TYPE.small, color: "var(--danger)", margin: 0 }}>{error}</p>}
+        <div style={{ width: "100%" }}>
+          <Label id="push-devices">Dispositivi che ricevono gli allarmi</Label>
+          {devices.length === 0
+            ? <p style={{ fontSize: TYPE.small, color: "var(--ink-soft)", margin: 0 }}>Nessuno ancora.</p>
+            : (
+              <ul aria-labelledby="push-devices" style={{ margin: 0, paddingLeft: SPACE.lg, fontSize: TYPE.small }}>
+                {devices.map((d) => <li key={d.id}>{d.name || "—"} · {d.device || "dispositivo"}{d.id === mine ? " (questo)" : ""}</li>)}
+              </ul>
+            )}
+        </div>
+      </div>
+    </Section>
+  );
+}
+
 export default function Settings({ groups, session, planDoc, focusPlan = false, onBack, onOpenDemo }) {
   const appearance = useAppearance();
   const prefersDark = usePrefersDark();
@@ -200,6 +272,8 @@ export default function Settings({ groups, session, planDoc, focusPlan = false, 
         <Section icon={PanelLeft} title="Menu laterale" hint="Sposta le voci più in alto o più in basso nel loro gruppo, oppure nascondile. Una voce nascosta resta raggiungibile dalla Home.">
           <NavPrefsEditor groups={groups} session={session} />
         </Section>
+
+        {session.role === "admin" && <PushSection session={session} />}
 
         {session.role === "admin" && (
           <>

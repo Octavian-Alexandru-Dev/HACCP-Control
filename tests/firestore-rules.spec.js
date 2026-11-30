@@ -140,4 +140,26 @@ test.describe("Regole di sicurezza", () => {
     await denied(deleteDoc(ref));
     await allowed(deleteDoc(doc(demo.db, "lots", ref.id)));
   });
+
+  test("notifiche: ognuno attiva i propri dispositivi; l'admin li vede e li toglie; gli invii li scrive solo lo script", async () => {
+    const mine = (who, extra = {}) => ({ token: `t-${who.uid}`, uid: who.uid, name: who.name || "Nessuno", device: "Test", createdAt: serverTimestamp(), ...extra });
+    const opRef = doc(op.db, "haccpPushTokens", `regole-op-${RUN_ID}`);
+    await allowed(setDoc(opRef, mine(op)));
+    await denied(setDoc(doc(op.db, "haccpPushTokens", `regole-finto-${RUN_ID}`), mine(op, { uid: admin.uid })));
+    await denied(setDoc(doc(op.db, "haccpPushTokens", `regole-extra-${RUN_ID}`), mine(op, { role: "admin" })));
+    await denied(setDoc(doc(noRole.db, "haccpPushTokens", `regole-nr-${RUN_ID}`), mine(noRole)));
+    await allowed(getDoc(opRef));
+    const adminRef = doc(admin.db, "haccpPushTokens", `regole-admin-${RUN_ID}`);
+    await allowed(setDoc(adminRef, mine(admin)));
+    await denied(getDoc(doc(op.db, "haccpPushTokens", adminRef.id)));
+    await denied(getDocs(collection(op.db, "haccpPushTokens")));
+    await allowed(getDocs(collection(admin.db, "haccpPushTokens")));
+    await denied(setDoc(doc(op.db, "haccpPushTokens", adminRef.id), mine(op)));
+    await denied(deleteDoc(doc(op.db, "haccpPushTokens", adminRef.id)));
+    await allowed(deleteDoc(doc(admin.db, "haccpPushTokens", opRef.id)));
+    await allowed(deleteDoc(adminRef));
+    await denied(setDoc(doc(admin.db, "haccpPushRuns", `regole-${RUN_ID}`), { mode: "prova" }));
+    await allowed(getDocs(collection(admin.db, "haccpPushRuns")));
+    await denied(getDocs(collection(op.db, "haccpPushRuns")));
+  });
 });

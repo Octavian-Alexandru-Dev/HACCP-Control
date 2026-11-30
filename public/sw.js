@@ -7,7 +7,7 @@
 //  - file della build (/assets/…, con hash nel nome): cache prima;
 //  - font Google: cache, aggiornata in background;
 //  - tutto il resto (Firestore, Auth, Cloudinary): mai toccato.
-const CACHE = "haccp-shell-v1";
+const CACHE = "haccp-shell-v2";
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((c) => c.addAll(["/", "/index.html"])).then(() => self.skipWaiting()));
@@ -62,4 +62,34 @@ self.addEventListener("fetch", (event) => {
       })
     );
   }
+});
+
+// Allarmi dei registri (scripts/push-alarms.js → Firebase Cloud Messaging,
+// solo dati): la notifica la costruisce qui, uguale su ogni dispositivo.
+// Toccandola si apre (o si porta davanti) l'app.
+self.addEventListener("push", (event) => {
+  let payload = {};
+  try { payload = event.data ? event.data.json() : {}; } catch { payload = { data: { body: event.data && event.data.text() } }; }
+  const d = payload.data || payload;
+  const title = d.title || "HACCP";
+  event.waitUntil(self.registration.showNotification(title, {
+    body: d.body || "",
+    tag: d.tag || "haccp",
+    renotify: true,
+    icon: "/icon-192.png",
+    badge: "/favicon-32.png",
+    data: { url: d.url || "/" },
+  }));
+});
+
+self.addEventListener("notificationclick", (event) => {
+  event.notification.close();
+  const target = new URL((event.notification.data && event.notification.data.url) || "/", self.location.origin).href;
+  event.waitUntil(
+    self.clients.matchAll({ type: "window", includeUncontrolled: true }).then((list) => {
+      const open = list.find((c) => new URL(c.url).origin === self.location.origin);
+      if (open) return open.focus().then((c) => (c && c.url !== target ? c.navigate(target) : c));
+      return self.clients.openWindow(target);
+    })
+  );
 });

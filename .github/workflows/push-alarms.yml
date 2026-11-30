@@ -1,0 +1,57 @@
+name: Allarmi HACCP (notifiche push)
+
+# Manda gli allarmi dei registri ai responsabili (scripts/push-alarms.js):
+# alle 10 cosa è rimasto da fare ieri, alle 21 cosa resta da fare oggi, solo
+# se manca qualcosa. Ogni orario è programmato due volte in UTC (ora solare
+# e legale): lo script guarda l'ora di Roma e parte solo all'ora giusta, una
+# volta al giorno (haccpPushRuns). GitHub può ritardare un'esecuzione
+# programmata di qualche minuto.
+#
+# A mano: Actions → "Allarmi HACCP" → Run workflow, scegliendo il modo
+# (anche "prova" per controllare i telefoni, "stato" per un riepilogo).
+on:
+  schedule:
+    - cron: "0 8,9 * * *"     # 10:00 a Roma (ora legale / solare)
+    - cron: "30 19,20 * * *"  # 21:30 a Roma (ora legale / solare)
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Allarme da mandare"
+        type: choice
+        options: [stato, prova, mattina, sera, auto]
+        default: stato
+      dry_run:
+        description: "Prova a secco (mostra cosa manderebbe, non invia)"
+        type: boolean
+        default: false
+      force:
+        description: "Rimanda mattina/sera anche se già inviato oggi"
+        type: boolean
+        default: false
+
+concurrency:
+  group: haccp-push-alarms
+  cancel-in-progress: false
+
+jobs:
+  alarms:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --ignore-scripts
+      - name: Chiave del service account
+        run: echo '${{ secrets.FIREBASE_SERVICE_ACCOUNT_MENU }}' > "${{ runner.temp }}/firebase-sa.json"
+      - name: Allarmi
+        env:
+          TZ: Europe/Rome
+          GOOGLE_APPLICATION_CREDENTIALS: ${{ runner.temp }}/firebase-sa.json
+        run: |
+          node scripts/push-alarms.js \
+            --mode "${{ inputs.mode || 'auto' }}" \
+            ${{ inputs.dry_run && '--dry-run' || '' }} \
+            ${{ inputs.force && '--force' || '' }}

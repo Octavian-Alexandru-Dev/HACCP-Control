@@ -302,3 +302,36 @@ export async function createTestEquipment({ name, zoneName, tMin, tMax }) {
   if (!zone) throw new Error(`Zona "${zoneName}" non trovata`);
   await addDoc(collection(db, "equipment"), { name, zoneId: zone.id, tMin, tMax, kind: "", active: true });
 }
+
+// uid di un account di prova (Auth dell'emulatore), senza aprire una sessione.
+export async function uidOf(account) {
+  const res = await fetch("http://localhost:9099/identitytoolkit.googleapis.com/v1/accounts:signInWithPassword?key=demo-key", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ email: account.email, password: account.password, returnSecureToken: true }),
+  });
+  if (!res.ok) throw new Error(`login ${account.email}: ${res.status}`);
+  return (await res.json()).localId;
+}
+
+// Notifiche push: dispositivi (haccpPushTokens) e invii (haccpPushRuns).
+const str = (v) => ({ stringValue: String(v) });
+export async function setPushTokenAsOwner(id, { token, uid, name, device = "Test" }) {
+  const res = await ownerFetch(`haccpPushTokens/${id}`, {
+    method: "PATCH", body: JSON.stringify({ fields: { token: str(token), uid: str(uid), name: str(name), device: str(device) } }),
+  });
+  if (!res.ok) throw new Error(`haccpPushTokens/${id}: ${res.status} ${await res.text()}`);
+}
+
+export async function listAsOwner(collectionName) {
+  const res = await ownerFetch(`${collectionName}?pageSize=300`);
+  if (!res.ok) throw new Error(`${collectionName}: ${res.status}`);
+  const docs = (await res.json()).documents || [];
+  return docs.map((d) => ({
+    id: d.name.split("/").pop(),
+    ...Object.fromEntries(Object.entries(d.fields || {}).map(([k, v]) => [k, Object.values(v)[0]])),
+  }));
+}
+
+export async function clearAsOwner(collectionName) {
+  for (const d of await listAsOwner(collectionName)) await ownerFetch(`${collectionName}/${d.id}`, { method: "DELETE" });
+}
