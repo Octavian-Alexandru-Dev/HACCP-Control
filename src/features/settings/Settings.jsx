@@ -121,7 +121,9 @@ function DemoSection({ onOpenDemo, session }) {
           <div role="group" aria-label="Conferma termine installazione" style={{ border: "1.5px solid var(--danger)", borderRadius: 10, padding: SPACE.md, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
             <div style={{ fontSize: TYPE.body, fontWeight: 600 }}>Terminare l'installazione?</div>
             <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>
-              Tutti i dati demo vengono rimossi. Le voci dei registri non si potranno più cancellare né modificare dopo 15 minuti.
+              Si tolgono solo le registrazioni generate come demo (temperature, pulizie e registri inventati).
+              Restano anagrafica (zone, apparecchi, pulizie, fornitori), piano HACCP, account, firme, impostazioni e
+              tutto quello registrato a mano. Da lì le voci dei registri non si potranno più cancellare né modificare dopo 15 minuti.
               Per riattivarla serve la console Firebase.
             </div>
             <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>

@@ -13,8 +13,10 @@ import {
 // Modalità installazione (src/app/installMode.js): nel progetto del locale,
 // mentre lo si configura, il documento demo/installazione (creato solo a
 // mano dalla console) sblocca i dati demo e le correzioni come in un
-// progetto di demo; un banner lo dice su ogni schermata; l'admin la
-// termina dall'app, che rimuove i dati demo e il documento. Gira nel
+// progetto di demo, senza banner (tolto su richiesta del titolare: lo
+// stato è in Impostazioni → Dati demo); l'admin la termina dall'app, che
+// rimuove le sole voci demo e il documento: anagrafica e registrazioni a
+// mano restano. Gira nel
 // progetto Playwright "installazione", da solo e per ultimo.
 test.describe.configure({ mode: "serial" });
 
@@ -71,32 +73,32 @@ test("regole: nel progetto del locale solo l'installazione sblocca le cancellazi
   }
 });
 
-test("build di produzione: banner per tutti, dati demo per l'admin, Termina installazione pulisce tutto", async ({ browser }) => {
+test("build di produzione: nessun banner, dati demo per l'admin, Termina installazione toglie solo le voci demo", async ({ browser }) => {
   test.setTimeout(60_000);
   await setInstallModeDoc(true);
   await writeDemoTemperatureLogAsOwner();
+  const manualId = await writeDemoTemperatureLogAsOwner("manual"); // registrata a mano durante l'installazione
   expect(await countDemoTemperatureLogs()).toBeGreaterThan(0);
 
-  // Operatore: vede il banner, senza il pulsante per terminarla.
+  // Operatore: nessun banner, nessun generatore.
   const opPage = await (await browser.newContext()).newPage();
   await opPage.goto(`${PROD}/`);
   await staffLogin(opPage, TEST_OPERATOR);
-  const opBanner = opPage.getByRole("region", { name: "Modalità installazione" });
-  await expect(opBanner).toContainText(/Modalità installazione attiva/, { timeout: 15_000 });
-  await expect(opBanner.getByRole("button")).toHaveCount(0);
+  await expect(opPage.getByTestId("todo-card")).toBeVisible({ timeout: 15_000 });
+  await expect(opPage.getByRole("region", { name: "Modalità installazione" })).toHaveCount(0);
+  await expect(opPage.getByText(/Modalità installazione/)).toHaveCount(0);
   await opPage.goto(`${PROD}/?sezione=demo`);
   await expect(opPage.getByTestId("todo-card")).toBeVisible({ timeout: 15_000 });
-  await expect(opPage.getByRole("region", { name: "Modalità installazione" })).toBeVisible();
 
-  // Admin: banner con il pulsante, poi Impostazioni → Dati demo.
+  // Admin: nessun banner; lo stato è in Impostazioni → Dati demo.
   const page = await (await browser.newContext()).newPage();
   await page.goto(`${PROD}/`);
   await staffLogin(page, TEST_ADMIN);
-  const banner = page.getByRole("region", { name: "Modalità installazione" });
-  await expect(banner).toBeVisible({ timeout: 15_000 });
-  await banner.getByRole("button", { name: "Termina installazione" }).click();
+  await expect(page.getByTestId("todo-card")).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByRole("region", { name: "Modalità installazione" })).toHaveCount(0);
+  await page.goto(`${PROD}/?sezione=impostazioni`);
   const demo = page.getByRole("region", { name: "Dati demo" });
-  await expect(demo).toContainText(/Modalità installazione attiva/);
+  await expect(demo).toContainText(/Modalità installazione attiva/, { timeout: 15_000 });
 
   // Il generatore c'è, come nell'ambiente di demo.
   await demo.getByRole("button", { name: "Apri i dati demo" }).click();
@@ -104,10 +106,12 @@ test("build di produzione: banner per tutti, dati demo per l'admin, Termina inst
   await expect(page.getByRole("region", { name: "Modalità demo" })).toBeVisible();
   await page.getByRole("button", { name: "Torna indietro" }).first().click();
 
-  // Conferma prima di terminare; "Annulla" non cambia nulla.
+  // Conferma prima di terminare, con cosa si toglie e cosa resta; "Annulla" non cambia nulla.
   await demo.getByRole("button", { name: "Termina installazione" }).click();
   const confirm = demo.getByRole("group", { name: "Conferma termine installazione" });
-  await expect(confirm).toContainText("Tutti i dati demo vengono rimossi");
+  await expect(confirm).toContainText("Si tolgono solo le registrazioni generate come demo");
+  await expect(confirm).toContainText("Restano anagrafica");
+  await expect(confirm).toContainText("tutto quello registrato a mano");
   await confirm.getByRole("button", { name: "Annulla" }).click();
   await expect(confirm).toHaveCount(0);
   expect(await ownerDocExists("demo/installazione")).toBe(true);
@@ -115,12 +119,11 @@ test("build di produzione: banner per tutti, dati demo per l'admin, Termina inst
   await demo.getByRole("button", { name: "Termina installazione" }).click();
   await demo.getByRole("button", { name: "Sì, rimuovi i dati demo e termina" }).click();
   await expect(demo.getByRole("status")).toContainText(/Installazione terminata: \d+ voc(e|i) demo rimoss(a|e)/, { timeout: 15_000 });
-  await expect(page.getByRole("region", { name: "Modalità installazione" })).toHaveCount(0);
   await expect(demo).toContainText(/solo nell'ambiente di demo/i);
   await expect(demo.getByRole("button", { name: "Apri i dati demo" })).toHaveCount(0);
   await expect.poll(() => ownerDocExists("demo/installazione")).toBe(false);
   await expect.poll(countDemoTemperatureLogs).toBe(0);
-
-  // Anche l'operatore la vede sparire, senza ricaricare.
-  await expect(opPage.getByRole("region", { name: "Modalità installazione" })).toHaveCount(0);
+  // Restano la registrazione a mano e l'anagrafica.
+  expect(await ownerDocExists(`temperatureLogs/${manualId}`)).toBe(true);
+  expect(await ownerDocExists("equipment/eq-frigo-carni")).toBe(true);
 });

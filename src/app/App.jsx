@@ -27,8 +27,7 @@ import { registerIcon } from "../ui/icons";
 import { subscribeModules, isModuleEnabled } from "../features/settings/settings";
 import { usePlanDoc, planCustomRegisters } from "../features/plan/plan";
 import { MOMENT_TO_SLOT } from "../core/schedule";
-import { useDemoTools, useInstallMode } from "./installMode";
-import InstallBanner from "./InstallBanner.jsx";
+import { useDemoTools } from "./installMode";
 import SyncBanner from "./SyncBanner.jsx";
 import { applyAppearance } from "../ui/appearance";
 
@@ -65,7 +64,6 @@ function AppShell() {
   const canAdmin = ready && session.role === "admin";
   const canOperate = ready && (session.role === "operatore" || session.role === "admin");
   const planDoc = usePlanDoc(ready);
-  const installMode = useInstallMode(ready);
   const demoTools = useDemoTools(ready);
   const wide = useWide();
   const customDefs = planCustomRegisters(planDoc);
@@ -157,7 +155,6 @@ function AppShell() {
     <Suspense fallback={<StaffLoadingScreen />}>
       <SyncBanner />
       <AppLayout wide={wide} groups={groups} activeKey={activeKey} session={session} onChoose={(opt) => go(opt.area, { registro: opt.registro })}>
-      {installMode && <InstallBanner canAdmin={canAdmin} onOpen={() => go("impostazioni")} />}
       {(() => {
         switch (area) {
           case "temperature": return canOperate ? <TemperatureCheck key={moment || "-"} initialSlot={moment ? MOMENT_TO_SLOT[moment] : null} onBack={onBack} /> : dashboard;

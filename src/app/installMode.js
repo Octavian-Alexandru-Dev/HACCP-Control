@@ -7,10 +7,12 @@
 //  - le regole trattano il progetto come uno di demo (isDemoProject): un
 //    admin in modalità demo può modificare e cancellare tutte le voci dei
 //    registri, anche quelle vere;
-//  - l'app mostra a tutti un banner fisso e all'admin il generatore di dati
-//    demo (Impostazioni → Dati demo), come nell'ambiente di demo.
-// La spegne l'admin dall'app con "Termina installazione": rimuove tutti i
-// dati demo e poi cancella il documento (le regole lasciano solo questo:
+//  - l'app mostra all'admin il generatore di dati demo (Impostazioni →
+//    Dati demo), come nell'ambiente di demo. Niente banner (tolto su
+//    richiesta del titolare): lo stato si vede in Impostazioni → Dati demo.
+// La spegne l'admin dall'app con "Termina installazione": rimuove le sole
+// voci generate (source "demo"; anagrafica, piano, account, impostazioni e
+// registrazioni fatte a mano restano) e poi cancella il documento (le regole lasciano solo questo:
 // spegnerla sì, accenderla no). Da lì i registri tornano protetti.
 import { useEffect, useState } from "react";
 import { doc, onSnapshot, deleteDoc } from "firebase/firestore";

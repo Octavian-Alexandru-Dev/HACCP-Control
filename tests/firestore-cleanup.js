@@ -272,13 +272,13 @@ export async function ownerDocExists(path) {
   return (await ownerFetch(path)).ok;
 }
 
-// Una lettura demo (source "demo") di ieri, scritta come la scrive il
-// generatore. Restituisce l'id.
-export async function writeDemoTemperatureLogAsOwner() {
+// Una lettura di ieri: demo (source "demo", come la scrive il generatore)
+// o, con source "manual", una registrazione vera. Restituisce l'id.
+export async function writeDemoTemperatureLogAsOwner(source = "demo") {
   const at = new Date(Date.now() - 24 * 3600_000).toISOString();
   const fields = {
     equipmentId: { stringValue: "eq-frigo-carni" }, zoneId: { stringValue: "zone-cucina" }, value: { doubleValue: 2.5 },
-    slot: { stringValue: "ore-10" }, source: { stringValue: "demo" }, outOfRange: { booleanValue: false },
+    slot: { stringValue: "ore-10" }, source: { stringValue: source }, outOfRange: { booleanValue: false },
     correctiveNote: { nullValue: null }, userId: { stringValue: "demo" }, userName: { stringValue: "Installazione test" },
     recordedAt: { timestampValue: at }, createdAt: { timestampValue: at },
   };

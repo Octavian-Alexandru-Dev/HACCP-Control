@@ -157,9 +157,12 @@ Note:
 - Modalità installazione (`src/app/installMode.js`): il documento
   `demo/installazione` (creato solo a mano dalla console) dà nel progetto
   del locale gli strumenti demo e le eccezioni delle regole di
-  `demo/progetto`; banner fisso per tutti (`InstallBanner.jsx`); l'admin la
-  chiude da Impostazioni → Dati demo → "Termina installazione" (rimuove i
-  dati demo, poi il documento: le regole lasciano solo cancellarlo).
+  `demo/progetto`; niente banner (tolto su richiesta del titolare: lo stato
+  è in Impostazioni → Dati demo); l'admin la chiude da lì con "Termina
+  installazione" (rimuove solo le voci `source: "demo"`, poi il documento:
+  le regole lasciano solo cancellarlo; anagrafica, piano e registrazioni a
+  mano restano). Le voci demo non si trasformano mai in vere: sarebbero
+  registri inventati da mostrare all'ASL.
   `installazione.spec.js` gira nel progetto Playwright `installazione`,
   dopo `piano`, da solo (toglie e rimette `demo/progetto`).
 - Ruolo `cassa` in `haccpStaff` (`isReader()` in firestore.rules): l'account
