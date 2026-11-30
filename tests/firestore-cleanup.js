@@ -130,6 +130,26 @@ export async function writeLateTemperatureLog({ equipmentId, zoneId, value, minu
   return () => deleteDoc(ref);
 }
 
+// Avvisi salvati sull'account (hints), per aspettarne la scrittura.
+export async function hintsByName(name) {
+  await ensureSignedIn();
+  const snap = await getDocs(query(collection(db, "haccpStaff"), where("name", "==", name)));
+  return snap.docs[0]?.data().hints || {};
+}
+
+// Toglie gli avvisi rimandati o spenti (hints) di un utente, cercato per
+// nome. Usato da home-banner.spec.js.
+export async function resetHintsByName(name) {
+  const { updateDoc } = await import("firebase/firestore");
+  try {
+    await ensureSignedIn();
+    const snap = await getDocs(query(collection(db, "haccpStaff"), where("name", "==", name)));
+    await Promise.all(snap.docs.map((d) => updateDoc(d.ref, { hints: {} })));
+  } catch (err) {
+    console.error(`[test cleanup] Reset avvisi di ${name} fallito:`, err.message || err);
+  }
+}
+
 // Riporta all'ordine predefinito la barra laterale di un utente (navPrefs
 // nel suo haccpStaff/{uid}), cercato per nome. Usato da home-nav.spec.js.
 export async function resetNavPrefsByName(name) {

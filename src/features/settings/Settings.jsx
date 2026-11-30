@@ -3,6 +3,8 @@
 // delle voci e voci nascoste, Navigation.jsx). Valgono per l'account di
 // chi le cambia: ognuno sistema la propria app senza toccare quella degli
 // altri. Ogni scelta si applica e si salva subito, senza pulsante "Salva".
+// Sotto, solo per gli admin, ciò che vale per tutto il locale: il manuale
+// HACCP (PlanImport.jsx) e i dati demo.
 import React, { useEffect, useState } from "react";
 import { Palette, PanelLeft, Check, Sparkles } from "lucide-react";
 import { TopBar, SecondaryButton, TYPE, SPACE } from "../../ui/shared";
@@ -10,6 +12,7 @@ import { NavPrefsEditor } from "../../app/Navigation";
 import { useAppearance } from "../../ui/appearance";
 import { saveAppearance } from "../../staff/staffProfile";
 import { DEMO_TOOLS } from "../../app/env";
+import PlanImport from "../plan/PlanImport.jsx";
 
 import { THEMES, MODES, themeTokens } from "../../ui/themes";
 
@@ -91,7 +94,7 @@ function DemoSection({ onOpenDemo }) {
   );
 }
 
-export default function Settings({ groups, session, onBack, onOpenDemo }) {
+export default function Settings({ groups, session, planDoc, focusPlan = false, onBack, onOpenDemo }) {
   const appearance = useAppearance();
   const prefersDark = usePrefersDark();
   const [error, setError] = useState("");
@@ -151,7 +154,14 @@ export default function Settings({ groups, session, onBack, onOpenDemo }) {
           <NavPrefsEditor groups={groups} session={session} />
         </Section>
 
-        {session.role === "admin" && <DemoSection onOpenDemo={onOpenDemo} />}
+        {session.role === "admin" && (
+          <>
+            <h2 className="hc-display" style={{ fontSize: TYPE.heading, margin: `${SPACE.lg}px 0 0` }}>Per tutto il locale</h2>
+            <p style={{ fontSize: TYPE.small, color: "var(--ink-soft)", margin: 0 }}>Solo gli amministratori le vedono; valgono per tutto il personale.</p>
+            <PlanImport planDoc={planDoc} focus={focusPlan} />
+            <DemoSection onOpenDemo={onOpenDemo} />
+          </>
+        )}
       </div>
     </div>
   );

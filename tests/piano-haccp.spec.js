@@ -58,7 +58,7 @@ test.describe("Piano HACCP da manuale", () => {
   });
 
   test("un file non valido elenca gli errori e non importa nulla", async ({ page }) => {
-    await page.goto("/?sezione=anagrafica&scheda=piano");
+    await page.goto("/?sezione=impostazioni&scheda=piano");
     await staffLogin(page, TEST_ADMIN);
     const region = page.getByRole("region", { name: "Piano HACCP" });
     await expect(region).toBeVisible({ timeout: 10_000 });
@@ -80,7 +80,7 @@ test.describe("Piano HACCP da manuale", () => {
   test("importazione → dashboard dal manuale → controllo eseguito → piano consultabile → rimozione", async ({ page }) => {
     // Conferme (sostituzione del piano, rimozione): sempre accettate.
     page.on("dialog", (d) => d.accept());
-    await page.goto("/?sezione=anagrafica&scheda=piano");
+    await page.goto("/?sezione=impostazioni&scheda=piano");
     await staffLogin(page, TEST_ADMIN);
     const region = page.getByRole("region", { name: "Piano HACCP" });
 
@@ -94,12 +94,16 @@ test.describe("Piano HACCP da manuale", () => {
     await expect(region.getByRole("status")).toContainText(/piano importato/i, { timeout: 10_000 });
     await expect(region.getByTestId("current-plan")).toContainText(`Trattoria test ${RUN_ID}`);
 
-    // Le anagrafiche del piano esistono davvero.
-    await expect(page.getByText(EQUIPMENT, { exact: true })).toBeVisible();
+    // Le anagrafiche del piano esistono davvero; l'importazione non sta più in Anagrafica.
+    await page.goto("/?sezione=anagrafica");
+    await expect(page.getByText(EQUIPMENT, { exact: true })).toBeVisible({ timeout: 10_000 });
     await expect(page.getByText(SUPPLIER, { exact: true })).toBeVisible();
+    await expect(page.getByRole("region", { name: "Piano HACCP" })).toHaveCount(0);
 
-    // 2. Dashboard: intestazione, calendario, scadenza del documento.
+    // 2. Dashboard: intestazione, calendario, scadenza del documento; con il
+    // manuale importato il banner "importa il manuale" non c'è.
     await page.getByRole("button", { name: "Torna indietro" }).click();
+    await expect(page.getByRole("region", { name: "Importa il manuale HACCP" })).toHaveCount(0);
     await expect(page.getByTestId("plan-badge")).toContainText(`Trattoria test ${RUN_ID} · Rev. 2`, { timeout: 10_000 });
     const row = page.getByTestId("task-row").filter({ hasText: `Verifica forno ${RUN_ID}` });
     await expect(row).toContainText("Da fare");
@@ -139,7 +143,7 @@ test.describe("Piano HACCP da manuale", () => {
     await expect(page.getByRole("table", { name: "Registri del manuale" })).toContainText("Temperatura forno (°C) < 180");
 
     // 6. Rimozione: la dashboard torna ai controlli di base.
-    await page.goto("/?sezione=anagrafica&scheda=piano");
+    await page.goto("/?sezione=impostazioni&scheda=piano");
     await page.getByRole("region", { name: "Piano HACCP" }).getByRole("button", { name: /rimuovi piano/i }).click();
     await expect(page.getByRole("region", { name: "Piano HACCP" }).getByTestId("current-plan")).toContainText(/nessun piano/i, { timeout: 10_000 });
     await page.getByRole("button", { name: "Torna indietro" }).click();

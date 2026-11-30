@@ -53,6 +53,8 @@ test.describe("Regole di sicurezza", () => {
     await denied(updateDoc(doc(op.db, "haccpStaff", op.uid), { role: "admin" }));
     await denied(updateDoc(doc(op.db, "haccpStaff", op.uid), { name: "Altro nome" }));
     await allowed(updateDoc(doc(op.db, "haccpStaff", op.uid), { appearance: { theme: "minimal", mode: "auto" } }));
+    // Avvisi della Home rimandati o spenti: li sceglie ognuno per sé.
+    await allowed(updateDoc(doc(op.db, "haccpStaff", op.uid), { "hints.importaManuale": "mai" }));
     await denied(updateDoc(doc(op.db, "haccpStaff", admin.uid), { role: "operatore" }));
   });
 

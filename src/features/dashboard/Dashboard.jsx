@@ -18,7 +18,7 @@
 import React, { useEffect, useMemo, useState } from "react";
 import {
   Thermometer, SprayCan, ChevronRight, CheckCircle2, Circle, CircleDot, AlertTriangle, CalendarClock,
-  ClipboardCheck, Activity, Gauge, Boxes, BookText, Upload, ChefHat, LayoutGrid,
+  ClipboardCheck, Activity, Gauge, Boxes, BookText, ChefHat, LayoutGrid,
 } from "lucide-react";
 import { Logo, StatusPill, STATUS, TYPE, SPACE, useWide, formatTime, toDate, formatDate, measuredAt, TopBar } from "../../ui/shared";
 import { NavList } from "../../app/Navigation";
@@ -34,6 +34,7 @@ import { subscribeEntriesSince, subscribeOpenNonConformities, subscribeRecentEnt
 import { subscribeLots, expiryState, daysToExpiry } from "../traceability/lots";
 import { effectiveControls, buildSchedule, complianceRate, startOfMonth } from "../../core/schedule";
 import { planLimits, planCustomRegisters } from "../plan/plan";
+import { saveHint, hintVisible } from "../../staff/staffProfile";
 
 const TODAY_LABEL = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
 
@@ -356,6 +357,45 @@ function AreaOverview({ data, modules, planDoc, customDefs, limits, go }) {
   );
 }
 
+// Banner per l'admin finché il manuale HACCP non è importato: porta
+// all'importazione (in Impostazioni) oppure si rimanda a domani o si spegne
+// per sempre. La scelta vale per l'account (hints.importaManuale) e sparisce
+// subito, anche prima che il server confermi.
+const PLAN_HINT = "importaManuale";
+function ImportPlanBanner({ session, go }) {
+  const [hidden, setHidden] = useState(false);
+  if (hidden || !hintVisible(session.hints, PLAN_HINT)) return null;
+  const dismiss = (value) => {
+    setHidden(true);
+    saveHint(session.user.uid, PLAN_HINT, value).catch((err) => console.error("[home] Avviso non salvato:", err));
+  };
+  const tomorrow = () => {
+    const d = new Date();
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  };
+  const link = { minHeight: 44, padding: "0 12px", borderRadius: 10, border: "none", background: "transparent", color: "var(--ink)", cursor: "pointer", fontSize: TYPE.small, textDecoration: "underline" };
+  return (
+    <section role="region" aria-label="Importa il manuale HACCP" className="hc-card" style={{ padding: SPACE.lg, borderLeft: "4px solid var(--accent)", display: "flex", gap: SPACE.md, alignItems: "center", flexWrap: "wrap" }}>
+      <BookText size={22} color="var(--accent)" aria-hidden />
+      <div style={{ flex: "1 1 260px" }}>
+        <div style={{ fontWeight: 700, fontSize: TYPE.body }}>Importa il manuale HACCP del locale</div>
+        <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>
+          Con il manuale la Home segue il tuo piano: controlli, frequenze, limiti e registri del locale. Ora usa i controlli di base.
+        </div>
+      </div>
+      <div style={{ display: "flex", gap: SPACE.xs, flexWrap: "wrap", alignItems: "center" }}>
+        <button type="button" className="hc-btn" onClick={() => go("impostazioni", { scheda: "piano" })} style={{
+          minHeight: 44, padding: "0 16px", borderRadius: 10, border: "none", background: "var(--primary)", color: "var(--primary-ink)",
+          cursor: "pointer", fontSize: TYPE.small, fontWeight: 600,
+        }}>Importa ora</button>
+        <button type="button" className="hc-btn" style={link} onClick={() => dismiss(tomorrow())}>Ricordamelo domani</button>
+        <button type="button" className="hc-btn" style={link} onClick={() => dismiss("mai")}>Non ricordarmelo più</button>
+      </div>
+    </section>
+  );
+}
+
 /* ------------------------------ dashboard ------------------------------ */
 
 export default function Dashboard({ session, groups, modules, planDoc, canAdmin, go }) {
@@ -410,14 +450,6 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
             : <span data-testid="plan-badge">Controlli di base (nessun manuale HACCP importato)</span>}
         </div>
       </div>
-      {!fromPlan && canAdmin && (
-        <button type="button" onClick={() => go("anagrafica", { scheda: "piano" })} className="hc-btn" style={{
-          minHeight: 44, padding: "0 14px", borderRadius: 10, border: "1.5px solid var(--line)", background: "var(--card)", color: "var(--ink)",
-          cursor: "pointer", fontSize: TYPE.small, fontWeight: 600, display: "flex", alignItems: "center", gap: 6,
-        }}>
-          <Upload size={15} /> Importa il manuale HACCP
-        </button>
-      )}
     </header>
   );
 
@@ -494,6 +526,7 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
   const main = (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       {header}
+      {planDoc !== undefined && !fromPlan && canAdmin && <ImportPlanBanner session={session} go={go} />}
       {alerts.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }} aria-label="Avvisi">{alerts}</div>}
       {kpis}
       <div style={{ display: "grid", gridTemplateColumns: wide ? "minmax(0, 1.6fr) minmax(0, 1fr)" : "minmax(0, 1fr)", gap: SPACE.lg, alignItems: "start" }}>

@@ -136,6 +136,12 @@ Note:
   colori fissi nelle schermate dell'app (le schede di stampa invece sì,
   sempre su bianco). `tests/settings.spec.js` verifica i contrasti AA di
   ogni tema: un tema nuovo deve passarli.
+- L'importazione del manuale HACCP (`src/features/plan/PlanImport.jsx`) sta
+  in Impostazioni, sezione "Per tutto il locale" (solo admin), anche via
+  `?sezione=impostazioni&scheda=piano` (il vecchio `anagrafica&scheda=piano`
+  ci porta ancora). Nella Home, finché il piano manca, l'admin vede un
+  banner con "Ricordamelo domani" / "Non ricordarmelo più", salvati in
+  `haccpStaff/{uid}.hints` (`saveHint`, `hintVisible` in staffProfile.js).
 - Le impostazioni personali (tema, menu laterale) stanno in
   `haccpStaff/{uid}` (`appearance`, `navPrefs`) e si modificano in
   Impostazioni (`Settings.jsx`), non nella barra laterale.

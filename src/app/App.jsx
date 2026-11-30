@@ -8,7 +8,7 @@
 // the ones defined by the restaurant's HACCP manual, plan.js),
 // &controllo=<id> when a register is opened from a scheduled control,
 // &fascia=<momento> for the temperature check, &filtro=<…> for lots and
-// &scheda=piano to land on the plan import in Anagrafica — so every screen
+// &scheda=piano to land on the plan import in Impostazioni — so every screen
 // is reachable from a bookmark and the browser's Back button works.
 //
 // Lazy imports carry an explicit .jsx extension: macOS filesystems are
@@ -160,12 +160,15 @@ function AppShell() {
           case "lotti": return canOperate ? <Traceability key={lotFilter || "default"} initialFilter={lotFilter || "disponibili"} planDoc={planDoc} onBack={onBack} /> : dashboard;
           case "guida": return canOperate ? <Guide onBack={onBack} /> : dashboard;
           case "piano": return canOperate ? <PlanView planDoc={planDoc} canAdmin={canAdmin} go={go} onBack={onBack} /> : dashboard;
-          case "anagrafica": return canAdmin ? <Admin onBack={onBack} planDoc={planDoc} focusPlan={tab === "piano"} /> : dashboard;
+          // Il vecchio indirizzo dell'importazione (Anagrafica → piano) porta in Impostazioni.
+          case "anagrafica": return canAdmin
+            ? (tab === "piano" ? <Settings groups={groups} session={session} planDoc={planDoc} focusPlan onBack={onBack} onOpenDemo={() => go("demo")} /> : <Admin onBack={onBack} />)
+            : dashboard;
           case "ricette": return canAdmin ? <Recipes onBack={onBack} /> : dashboard;
           case "articoli": return canAdmin ? <Products onBack={onBack} /> : dashboard;
           case "report": return canAdmin ? <Report onBack={onBack} planDoc={planDoc} /> : dashboard;
           case "profilo": return <Profile onBack={onBack} />;
-          case "impostazioni": return <Settings groups={groups} session={session} onBack={onBack} onOpenDemo={() => go("demo")} />;
+          case "impostazioni": return <Settings groups={groups} session={session} planDoc={planDoc} focusPlan={tab === "piano"} onBack={onBack} onOpenDemo={() => go("demo")} />;
           // Dati demo: pagina secondaria di Impostazioni, solo admin e solo
           // in ambiente di demo (env.js). Altrove l'URL porta alla home.
           case "demo": return canAdmin && DEMO_TOOLS ? <DemoData onBack={() => go("impostazioni")} /> : dashboard;

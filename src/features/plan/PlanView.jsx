@@ -1,7 +1,7 @@
 // Piano HACCP in lettura, per tutto il personale (e da mostrare a un
 // ispettore): dati del manuale, punti critici di controllo, calendario dei
 // controlli, limiti critici in uso, registri aggiuntivi e documenti con
-// scadenza. L'importazione e l'aggiornamento stanno in Anagrafica (admin).
+// scadenza. L'importazione e l'aggiornamento stanno in Impostazioni (admin).
 import React from "react";
 import { BookText, Upload, ShieldAlert, CalendarDays, Gauge, FileText, ClipboardList } from "lucide-react";
 import { TopBar, EmptyState, PrimaryButton, StatusPill, STATUS, TYPE, SPACE, formatDateTime } from "../../ui/shared";
@@ -66,8 +66,10 @@ function Table({ head, rows, label }) {
 export default function PlanView({ planDoc, canAdmin, go, onBack }) {
   if (planDoc === undefined) return null;
   const plan = planDoc?.plan;
-  const importButton = canAdmin && (
-    <PrimaryButton onClick={() => go("anagrafica", { scheda: "piano" })}><Upload size={15} /> {plan ? "Aggiorna il piano" : "Importa il manuale HACCP"}</PrimaryButton>
+  // Importare (o aggiornare) il manuale si fa da Impostazioni: qui solo un
+  // collegamento finché il piano non c'è.
+  const importButton = canAdmin && !plan && (
+    <PrimaryButton onClick={() => go("impostazioni", { scheda: "piano" })}><Upload size={15} /> Importa il manuale HACCP</PrimaryButton>
   );
 
   if (!plan) {

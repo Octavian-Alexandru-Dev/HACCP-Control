@@ -91,7 +91,7 @@ service cloud.firestore {
       allow update: if isAdmin()
         || (isStaff() && request.auth.uid == uid
             && request.resource.data.diff(resource.data).affectedKeys()
-                 .hasOnly(['signatureUrl', 'navPrefs', 'appearance', 'demoMode']));
+                 .hasOnly(['signatureUrl', 'navPrefs', 'appearance', 'demoMode', 'hints']));
     }
 
     // Anagrafica e impostazioni: le legge tutto il personale, le scrive

@@ -47,6 +47,8 @@ export function useStaffSession() {
     // Tema e chiaro/scuro personali (themes.js, Settings.jsx).
     appearance: staffDoc.appearance || null,
     demoMode: staffDoc.demoMode === true,
+    // Avvisi della Home rimandati o spenti (staffProfile.js → saveHint).
+    hints: staffDoc.hints || {},
   };
 }
 

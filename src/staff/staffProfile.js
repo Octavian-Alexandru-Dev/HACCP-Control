@@ -43,6 +43,23 @@ export async function saveAppearance(uid, value) {
   return updateDoc(staffDocRef(uid), { appearance: next });
 }
 
+// Avvisi della Home che si possono rimandare o spegnere (es. "importa il
+// manuale HACCP"), per account: `hints.<id>` = "mai" (non ricordarmelo più)
+// oppure una data AAAA-MM-GG (ricordamelo da quel giorno).
+export function saveHint(uid, id, value) {
+  return updateDoc(staffDocRef(uid), { [`hints.${id}`]: value });
+}
+
+export function hintVisible(hints, id, today = new Date()) {
+  const v = hints?.[id];
+  if (v === "mai") return false;
+  if (typeof v === "string" && /^\d{4}-\d{2}-\d{2}$/.test(v)) {
+    const iso = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+    return iso >= v;
+  }
+  return true;
+}
+
 // Modalità demo (solo ambiente di demo, Impostazioni): sblocca modifica e
 // cancellazione di qualsiasi voce. Le regole la rispettano solo nel progetto
 // di demo (documento demo/progetto): in produzione non sblocca nulla.
