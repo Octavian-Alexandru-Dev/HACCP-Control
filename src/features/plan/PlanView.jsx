@@ -20,7 +20,7 @@ const LIMIT_LABELS = {
   expiryWarningDays: ["Preavviso scadenza lotti", "giorni"],
 };
 
-const MOMENT_LABELS = { apertura: "apertura", servizio: "durante il servizio", chiusura: "chiusura" };
+const MOMENT_LABELS = { apertura: "apertura", servizio: "durante il servizio", pomeriggio: "pomeriggio", chiusura: "chiusura" };
 
 export function frequencyText(f) {
   if (!f) return "—";

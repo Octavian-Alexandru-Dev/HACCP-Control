@@ -174,7 +174,7 @@
             "required": ["type"],
             "properties": {
               "type": { "enum": ["giornaliera", "settimanale", "mensile", "annuale", "al-bisogno"], "description": "al-bisogno = a ogni evento (es. ogni consegna, ogni cottura): non compare nel calendario ma tra le azioni rapide." },
-              "moments": { "type": "array", "items": { "enum": ["apertura", "servizio", "chiusura"] }, "description": "Solo giornaliera: momenti della giornata. Assente = una volta in giornata." },
+              "moments": { "type": "array", "items": { "enum": ["apertura", "servizio", "pomeriggio", "chiusura"] }, "description": "Solo giornaliera: momenti della giornata (colonne della scheda temperature: apertura ore 10, servizio ore 13, pomeriggio ore 18, chiusura ore 21). Assente = una volta in giornata." },
               "weekdays": { "type": "array", "items": { "enum": ["lun", "mar", "mer", "gio", "ven", "sab", "dom"] }, "description": "Giornaliera: giorni di apertura (assente = tutti). Settimanale: giorno consigliato." },
               "dayOfMonth": { "type": "integer", "minimum": 1, "maximum": 28, "description": "Solo mensile: giorno consigliato." },
               "month": { "type": "integer", "minimum": 1, "maximum": 12, "description": "Solo annuale." }

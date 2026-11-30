@@ -32,7 +32,7 @@ export const BUILTIN_REGISTERS = [
 ];
 const ID_RE = /^[a-z0-9][a-z0-9-]{0,48}$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const MOMENTS = ["apertura", "servizio", "chiusura"];
+const MOMENTS = ["apertura", "servizio", "pomeriggio", "chiusura"];
 const WEEKDAYS = ["lun", "mar", "mer", "gio", "ven", "sab", "dom"];
 const FREQUENCIES = ["giornaliera", "settimanale", "mensile", "annuale", "al-bisogno"];
 const FIELD_TYPES = ["text", "textarea", "number", "date", "select", "checkbox"];

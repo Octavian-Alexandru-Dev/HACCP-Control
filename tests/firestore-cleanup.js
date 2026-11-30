@@ -38,6 +38,17 @@ async function deleteWhere(collectionName, field, value) {
 export const deleteTestZoneByName = (name) => deleteWhere("zones", "name", name);
 export const deleteTestEquipmentByName = (name) => deleteWhere("equipment", "name", name);
 export const deleteTestCleaningTaskByName = (name) => deleteWhere("cleaningTasks", "name", name);
+// Non conformità aperte dal ritiro di un lotto (collegate con `lotId`):
+// si cercano i lotti del prodotto e si eliminano le voci che li citano.
+export async function deleteTestRecallEntriesByProduct(product) {
+  try {
+    await ensureSignedIn();
+    const lots = await getDocs(query(collection(db, "lots"), where("product", "==", product)));
+    for (const l of lots.docs) await deleteWhere("registerEntries", "lotId", l.id);
+  } catch (err) {
+    console.error(`[test cleanup] Ritiro ${product} fallito:`, err.message || err);
+  }
+}
 
 // Filet net per demo-data.spec.js: il test elimina già i dati demo che
 // genera tramite il pulsante in UI, ma se fallisce prima di arrivarci

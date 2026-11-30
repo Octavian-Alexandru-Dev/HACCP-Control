@@ -57,7 +57,8 @@ test.describe("Schede del manuale: logica", () => {
   });
 
   test("check-list: domande della scheda, anomalie secondo il verso di ogni domanda", () => {
-    expect(CL.questions).toHaveLength(10);
+    // 12 domande: la scheda § 8.6.1 del manuale chiede anche attrezzature e congelatori.
+    expect(CL.questions).toHaveLength(12);
     const rifiuti = CL.questions.find((q) => q.id === "rifiuti");
     expect(isAnomaly(rifiuti, true)).toBe(true);   // rifiuti presenti → anomalia
     expect(isAnomaly(rifiuti, false)).toBe(false);
@@ -68,7 +69,7 @@ test.describe("Schede del manuale: logica", () => {
     const values = { answers: { ...allOk, lavaggio: false }, actions: { lavaggio: [1] }, notes: {} };
     expect(checklistAnomalies(CL, values).map((a) => a.actions)).toEqual([["Lavare e asciugare le mani"]]);
     expect(checklistCorrectiveNote(CL, values)).toBe("Mani lavate → Lavare e asciugare le mani");
-    expect(checklistMissing(CL, { answers: { locali: true } }).unanswered).toHaveLength(9);
+    expect(checklistMissing(CL, { answers: { locali: true } }).unanswered).toHaveLength(11);
     expect(checklistMissing(CL, { answers: { ...allOk, lavaggio: false } }).withoutAction).toHaveLength(1);
     expect(weekStart(new Date(2026, 10, 29)).getDate()).toBe(23); // domenica → lunedì 23
     // È un registro del catalogo: rientra in moduli, navigazione e report.

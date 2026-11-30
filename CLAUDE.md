@@ -113,8 +113,17 @@ Note:
   compilazione (`TEMPERATURE_SLOTS`, id `ore-10`…`ore-21`) sono quelle
   colonne: usale ovunque (app, bot, schedule, demo) con `columnForLog`, che
   gestisce anche le letture vecchie (apertura/metà giornata/chiusura).
-  I momenti del piano (apertura/servizio/chiusura) restano: sono il
+  I momenti del piano (apertura/servizio/pomeriggio/chiusura → ore
+  10/13/18/21) restano: sono il
   contratto con l'agente esterno, mappati in `MOMENT_TO_SLOT`.
+- Dal manuale della Masseria (modello SIGRA): check-list inizio lavoro a 12
+  domande (§ 8.6.1, anche attrezzature e congelatori); accettazione merce
+  con categoria e limite di trasporto (`TRANSPORT_LIMITS` in registers.js,
+  § 3.2.3: oltre la deroga → non conforme); ritiro di un prodotto (§ 7.5)
+  dal dettaglio del lotto: stato `ritirato` per il lotto e le produzioni
+  disponibili che lo contengono (`recallChain` in lotLogic.js) e una non
+  conformità aperta con `lotId`. Il piano di un locale reale non va nel
+  repo (è pubblico): resta fuori, con i dati del locale.
 - Temi (`src/ui/themes.js`): gli stessi del menù (stessi id), ognuno con
   `light` e `dark`; i colori arrivano ai componenti solo come variabili
   CSS (`var(--bg)`, `var(--font-body)`…) scritte da GlobalStyle. Niente

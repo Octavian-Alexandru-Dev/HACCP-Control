@@ -6,6 +6,7 @@ export const LOT_STATUSES = [
   { id: "disponibile", label: "Disponibile" },
   { id: "esaurito", label: "Esaurito" },
   { id: "smaltito", label: "Smaltito" },
+  { id: "ritirato", label: "Ritirato" },
 ];
 
 // Codice lotto interno per le produzioni: P-AAAAMMGG-XXXX. Leggibile a
@@ -71,6 +72,34 @@ export function searchLots(lots, q, { suppliers = [] } = {}) {
 // Rintracciabilità a valle: lotti di produzione che hanno usato `lotId`.
 export function lotsUsing(lots, lotId) {
   return lots.filter((l) => (l.ingredientLotIds || []).includes(lotId));
+}
+
+// Ritiro di un prodotto non conforme (manuale § 7.5: il lotto segnalato si
+// rende invendibile e si registra l'anomalia). Oltre al lotto, vanno
+// ritirate le produzioni ancora in magazzino che lo contengono, anche
+// indirettamente (un sugo usato in una lasagna).
+export function recallChain(lots, lotId) {
+  const seen = new Set([lotId]);
+  const queue = [lotId];
+  while (queue.length) {
+    const id = queue.shift();
+    for (const l of lotsUsing(lots, id)) {
+      if (!seen.has(l.id)) { seen.add(l.id); queue.push(l.id); }
+    }
+  }
+  seen.delete(lotId);
+  return lots.filter((l) => seen.has(l.id) && l.status === "disponibile");
+}
+
+// Valori della voce di non conformità che documenta il ritiro.
+export function recallNonConformity(lot, downstream, reason) {
+  const others = downstream.map((l) => `${l.product} (lotto ${l.code})`).join(", ");
+  return {
+    area: "Ritiro prodotto",
+    description: `${lot.product}, lotto ${lot.code}: ${String(reason || "").trim()}`,
+    action: `Lotto reso invendibile${others ? `; ritirati anche: ${others}` : ""}. Avvisare fornitore/produttore; se il rischio è rilevante avvisare l'ASP.`,
+    status: "aperta",
+  };
 }
 
 // Lotti candidati per un ingrediente di ricetta: stesso articolo di

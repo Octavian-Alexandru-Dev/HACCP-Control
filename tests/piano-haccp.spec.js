@@ -34,6 +34,8 @@ const PLAN = {
   controls: [
     { id: "forno", title: `Verifica forno ${RUN_ID}`, register: CUSTOM_ID, frequency: { type: "giornaliera" }, ccpId: "cottura", instructions: "Leggere il termometro del forno prima di infornare.", manualRef: "§ 4.1" },
     { id: "pul", title: TASK, register: "pulizie", cleaningTaskId: "pul", frequency: { type: "giornaliera", moments: ["chiusura"] } },
+    // Quarta lettura delle temperature (ore 18), come la scheda del manuale.
+    { id: "temp-18", title: `Temperature ore 18 ${RUN_ID}`, register: "temperature", equipmentIds: ["cella"], frequency: { type: "giornaliera", moments: ["pomeriggio"] } },
     // Tutti i registri dell'app come "al bisogno": l'importazione non ne
     // nasconde nessuno, così gli altri spec non ne risentono.
     ...ALL_BUILTIN.map((r) => ({ id: `ab-${r}`, title: null, register: r, frequency: { type: "al-bisogno" } })).map((c) => ({ ...c, title: `Quando serve ${c.register}` })),
@@ -100,6 +102,7 @@ test.describe("Piano HACCP da manuale", () => {
     const row = page.getByTestId("task-row").filter({ hasText: `Verifica forno ${RUN_ID}` });
     await expect(row).toContainText("Da fare");
     await expect(page.getByTestId("task-row").filter({ hasText: TASK })).toBeVisible();
+    await expect(page.getByRole("group", { name: "Pomeriggio" }).getByTestId("task-row").filter({ hasText: `Temperature ore 18 ${RUN_ID}` })).toBeVisible();
     await expect(page.getByTestId("deadline-row").filter({ hasText: `Attestato test ${RUN_ID}` })).toContainText("Scaduto");
 
     // 3. Il controllo apre il registro del manuale con istruzioni e CCP.
@@ -129,6 +132,7 @@ test.describe("Piano HACCP da manuale", () => {
     await page.getByRole("button", { name: "Piano HACCP", exact: true }).click();
     await expect(page.getByRole("table", { name: "CCP" })).toContainText("Cottura in forno");
     await expect(page.getByRole("table", { name: "Controlli" })).toContainText(`Verifica forno ${RUN_ID}`);
+    await expect(page.getByRole("table", { name: "Controlli" }).getByRole("row").filter({ hasText: `Temperature ore 18 ${RUN_ID}` })).toContainText("pomeriggio");
     await expect(page.getByRole("table", { name: "Limiti" })).toContainText("80 °C");
     await expect(page.getByRole("table", { name: "Registri del manuale" })).toContainText("Temperatura forno (°C) < 180");
 

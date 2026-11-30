@@ -8,13 +8,15 @@
 //    (fornitore, registrazione di accettazione, lotti degli ingredienti) e
 //    dove è finito (produzioni che lo hanno usato).
 import React, { useState, useEffect, useMemo } from "react";
-import { Search, Tag, PackageX, PackageCheck, ArrowLeft, Boxes } from "lucide-react";
+import { Search, Tag, PackageX, PackageCheck, ArrowLeft, Boxes, Undo2 } from "lucide-react";
 import {
-  TopBar, TextInput, SecondaryButton, EmptyState, StatusPill, Chip, ChipRow, SectionTitle,
+  TopBar, TextInput, TextArea, Field, PrimaryButton, SecondaryButton, EmptyState, StatusPill, Chip, ChipRow, SectionTitle,
   formatDateTime, measuredAt, STATUS, TYPE, SPACE,
 } from "../../ui/shared";
 import { useStaffSession } from "../../staff/staff-shared";
 import { subscribeLots, searchLots, lotsUsing, expiryState, daysToExpiry, setLotStatus, LOT_STATUSES } from "./lots";
+import { recallChain, recallNonConformity } from "../../core/lotLogic.js";
+import { recordRegisterEntry } from "../registers/registerEntries";
 import { subscribeSuppliers } from "../catalog/suppliers";
 import { ALLERGENS } from "../catalog/recipes";
 import { openLabel, labelFromLot } from "./labels";
@@ -66,6 +68,25 @@ function LotDetail({ lot, lots, suppliers, products, session, onBack, onOpen, wa
     try { await setLotStatus(lot.id, status, { userName: session.name }); } finally { setBusy(false); }
   };
 
+  // Ritiro (manuale § 7.5): lotto e produzioni che lo contengono diventano
+  // invendibili, e una non conformità aperta ne tiene traccia.
+  const [recalling, setRecalling] = useState(false);
+  const [reason, setReason] = useState("");
+  const downstream = recallChain(lots, lot.id);
+  const recall = async () => {
+    setBusy(true);
+    try {
+      recordRegisterEntry({
+        registerType: "nonconformita", values: recallNonConformity(lot, downstream, reason), reasons: [],
+        userId: session.user.uid, userName: session.name, lotId: lot.id,
+      });
+      await Promise.all([lot, ...downstream]
+        .filter((l) => l.status !== "ritirato")
+        .map((l) => setLotStatus(l.id, "ritirato", { userName: session.name })));
+      setRecalling(false);
+    } finally { setBusy(false); }
+  };
+
   return (
     <div>
       <SecondaryButton onClick={onBack} style={{ marginBottom: SPACE.md }}><ArrowLeft size={15} /> Tutti i lotti</SecondaryButton>
@@ -101,7 +122,25 @@ function LotDetail({ lot, lots, suppliers, products, session, onBack, onOpen, wa
               <SecondaryButton disabled={busy} onClick={() => close("smaltito")}><PackageX size={15} /> Segna smaltito</SecondaryButton>
             </>
           )}
+          {lot.status !== "ritirato" && !recalling && (
+            <SecondaryButton disabled={busy} onClick={() => setRecalling(true)}><Undo2 size={15} /> Ritira prodotto</SecondaryButton>
+          )}
         </div>
+        {recalling && (
+          <div role="group" aria-label="Ritiro prodotto" style={{ marginTop: SPACE.lg, borderTop: "1px solid var(--line)", paddingTop: SPACE.md }}>
+            <p style={{ fontSize: TYPE.small, marginTop: 0 }}>
+              Il lotto diventa invendibile{downstream.length > 0 ? ` insieme a ${downstream.length === 1 ? "1 produzione" : `${downstream.length} produzioni`} che lo contengono: ${downstream.map((l) => l.product).join(", ")}` : ""}.
+              Si apre una non conformità. Avvisa il fornitore o produttore e, se il rischio è rilevante, l'ASP.
+            </p>
+            <Field label="Motivo del ritiro *">
+              <TextArea id="recall-reason" rows={2} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Segnalazione del fornitore: richiamo per Listeria" />
+            </Field>
+            <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap", marginTop: SPACE.sm }}>
+              <PrimaryButton disabled={busy || !reason.trim()} onClick={recall}>Conferma il ritiro</PrimaryButton>
+              <SecondaryButton disabled={busy} onClick={() => setRecalling(false)}>Annulla</SecondaryButton>
+            </div>
+          </div>
+        )}
       </div>
 
       {lot.origin === "produzione" && (

@@ -157,7 +157,8 @@ test.describe("Interfaccia comune del bot", () => {
 
   test("check-list dal bot: tutte le risposte, azione correttiva per ogni anomalia, stessa voce dell'app", async () => {
     const ctx = fakeCtx({ settings: [] });
-    const allOk = { locali: true, rifiuti: false, utensili: true, celle: true, piani: true, vesti: true, monili: true, lavaggio: true, ferite: false, temperature: true };
+    // 12 domande (manuale § 8.6.1): anche attrezzature e congelatori.
+    const allOk = { locali: true, rifiuti: false, attrezzature: true, utensili: true, celle: true, piani: true, vesti: true, monili: true, lavaggio: true, ferite: false, temperature: true, "temperature-congelatori": true };
     const missing = await plugin.handlers.haccp_checklist_prepara({ risposte: { locali: true } }, ctx);
     expect(missing.error.code).toBe("NEEDS_ACTION");
     const noAction = await plugin.handlers.haccp_checklist_prepara({ risposte: { ...allOk, lavaggio: "no" } }, ctx);

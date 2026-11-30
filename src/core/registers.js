@@ -58,6 +58,22 @@ export const REGISTER_GROUPS = [
   { id: "gestione", label: "Gestione e prevenzione" },
 ];
 
+// Temperature di trasporto all'arrivo (tabella del manuale, § 3.2.3):
+// `law` è la temperatura di legge, `max` la deroga ammessa alla consegna.
+// Oltre `max` la merce va respinta. Categoria facoltativa: senza, l'app
+// non giudica la temperatura (prodotti a temperatura ambiente).
+export const TRANSPORT_LIMITS = [
+  { id: "latte", label: "Latte pastorizzato, panna, ricotta", law: "0/+4 °C", max: 9 },
+  { id: "latticini", label: "Formaggi freschi, yogurt, latti fermentati", law: "0/+4 °C", max: 14 },
+  { id: "burro", label: "Burro", law: "+1/+6 °C", max: 14 },
+  { id: "carni", label: "Carni", law: "-1/+7 °C", max: 10 },
+  { id: "pollame", label: "Pollame e conigli", law: "+1/+4 °C", max: 8 },
+  { id: "selvaggina", label: "Selvaggina e frattaglie", law: "+1/+3 °C", max: 8 },
+  { id: "congelati", label: "Congelati (carni, pollame, gelati alla frutta)", law: "-10 °C", max: -7 },
+  { id: "gelati", label: "Altri gelati", law: "-15 °C", max: -12 },
+  { id: "surgelati", label: "Surgelati e prodotti della pesca congelati", law: "-18 °C", max: -15 },
+];
+
 export const REGISTERS = [
   // Check-list a domande (kind "checklist"): niente campi liberi, un
   // percorso guidato domanda per domanda (RegisterView.jsx > ChecklistWizard)
@@ -197,6 +213,9 @@ export const REGISTERS = [
       { key: "expiry", label: "Scadenza", type: "date", required: true },
       { key: "quantity", label: "Quantità", type: "text", placeholder: "10 kg" },
       { key: "unitCost", label: "Prezzo per unità (€)", type: "number", placeholder: "Facoltativo" },
+      { key: "category", label: "Categoria per il limite di trasporto (— = temperatura ambiente)", type: "select", options: [
+        ...TRANSPORT_LIMITS.map((t) => ({ id: t.id, label: `${t.label} · ${t.law}, max ${t.max} °C` })),
+      ] },
       { key: "temp", label: "Temperatura all'arrivo (°C)", type: "number", placeholder: "4" },
       { key: "packagingOk", label: "Imballo integro", type: "checkbox", defaultValue: true },
       { key: "labelOk", label: "Etichettatura conforme", type: "checkbox", defaultValue: true },
@@ -208,6 +227,9 @@ export const REGISTERS = [
     ],
     check: (v) => {
       const reasons = [];
+      const limit = TRANSPORT_LIMITS.find((t) => t.id === v.category);
+      const t = num(v.temp);
+      if (limit && t !== null && t > limit.max) reasons.push(`Temperatura all'arrivo ${t} °C oltre il limite di ${limit.max} °C (${limit.label.toLowerCase()})`);
       if (v.packagingOk === false) reasons.push("Imballo non integro");
       if (v.labelOk === false) reasons.push("Etichettatura non conforme");
       if (v.outcome === "respinto") reasons.push("Merce respinta");

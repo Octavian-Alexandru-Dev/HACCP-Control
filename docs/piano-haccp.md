@@ -14,6 +14,13 @@ manuale.pdf ──► agente + prompt qui sotto ──► piano.json ──► A
 - Esempio completo: [`esempio-piano-haccp.json`](./esempio-piano-haccp.json)
   (si carica anche dall'app con "Usa il piano di esempio")
 
+## Se hai il manuale in Markdown o in PDF
+
+Non serve conoscere lo schema: dai il manuale (PDF o testo) all'agente con
+il prompt qui sotto, oppure chiedilo a Claude Code in questo repo. Prima di
+importarlo puoi verificarlo direttamente nell'app: l'anteprima elenca gli
+errori e non salva niente finché il file non è valido.
+
 ## Cosa fa l'app con il piano
 
 | Sezione del JSON | Effetto nell'app |
@@ -74,7 +81,8 @@ Regole:
      in apertura.
    - temperature: elenca gli apparecchi in equipmentIds (vuoto = tutti).
    - pulizie: un controllo per mansione con cleaningTaskId.
-   - frequency: giornaliera (con moments apertura/servizio/chiusura e,
+   - frequency: giornaliera (con moments apertura/servizio/pomeriggio/
+     chiusura, cioè le letture delle ore 10/13/18/21, e,
      se il locale non apre tutti i giorni, weekdays), settimanale,
      mensile (dayOfMonth), annuale (month), oppure "al-bisogno" per i
      controlli legati a un evento (ogni consegna, ogni cottura, ogni

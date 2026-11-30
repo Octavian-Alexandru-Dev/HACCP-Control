@@ -1,12 +1,15 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_OPERATOR, SUPPLIER_CASEIFICIO, LOT_MOZZARELLA, LOT_MACINATO, RECIPE_RAGU } from "./test-env";
-import { deleteTestRegisterEntriesByProduct, deleteTestLotsByProduct, deleteTestLotsByProductAnd } from "./firestore-cleanup";
+import { deleteTestRegisterEntriesByProduct, deleteTestLotsByProduct, deleteTestLotsByProductAnd, deleteTestRecallEntriesByProduct } from "./firestore-cleanup";
+import { recallChain, recallNonConformity } from "../src/core/lotLogic.js";
 
 const RUN_ID = Math.floor(Math.random() * 100000);
 const PRODUCT = `Ricotta test ${RUN_ID}`;
 const LOT_CODE = `RT-${RUN_ID}`;
 const REJECTED = `Burrata respinta ${RUN_ID}`;
+const RECALLED = `Mascarpone richiamato ${RUN_ID}`;
+const RECALLED_LOT = `MR-${RUN_ID}`;
 
 test.describe("Accettazione merce, lotti e tracciabilità", () => {
   test.afterEach(async () => {
@@ -14,6 +17,9 @@ test.describe("Accettazione merce, lotti e tracciabilità", () => {
     await deleteTestRegisterEntriesByProduct(REJECTED);
     await deleteTestLotsByProduct(PRODUCT);
     await deleteTestLotsByProduct(REJECTED);
+    await deleteTestRegisterEntriesByProduct(RECALLED);
+    await deleteTestRecallEntriesByProduct(RECALLED);
+    await deleteTestLotsByProduct(RECALLED);
     // Solo il test di rintracciabilità produce Ragù in questo run.
     await deleteTestLotsByProductAnd(RECIPE_RAGU, "quantity", `${RUN_ID} g`);
     await deleteTestRegisterEntriesByProduct(RECIPE_RAGU);
@@ -112,5 +118,65 @@ test.describe("Accettazione merce, lotti e tracciabilità", () => {
     // A monte: dal prodotto finito si torna all'ingrediente.
     await usedIn.click();
     await expect(page.getByTestId("lot-row").filter({ hasText: LOT_MACINATO.code })).toBeVisible();
+  });
+
+  test("temperatura all'arrivo oltre il limite di trasporto della categoria (manuale § 3.2.3): non conforme", async ({ page }) => {
+    await page.goto("/?sezione=registro&registro=accettazione");
+    await staffLogin(page, TEST_OPERATOR);
+    await receive(page, { product: PRODUCT, lot: LOT_CODE });
+    await page.getByLabel(/^temperatura all'arrivo/i).fill("12");
+    // Senza categoria (temperatura ambiente) la temperatura non si giudica.
+    await expect(page.getByText(/oltre il limite/i)).toHaveCount(0);
+    await page.getByLabel(/^categoria per il limite/i).selectOption({ label: "Latte pastorizzato, panna, ricotta · 0/+4 °C, max 9 °C" });
+    await expect(page.getByText(/temperatura all'arrivo 12 °C oltre il limite di 9 °C/i)).toBeVisible();
+    // Entro la deroga (9 °C per il latte): di nuovo conforme.
+    await page.getByLabel(/^temperatura all'arrivo/i).fill("8");
+    await expect(page.getByText(/oltre il limite/i)).toHaveCount(0);
+  });
+
+  test("ritiro di un prodotto non conforme (§ 7.5): lotto invendibile e non conformità aperta", async ({ page }) => {
+    await page.goto("/?sezione=registro&registro=accettazione");
+    await staffLogin(page, TEST_OPERATOR);
+    await receive(page, { product: RECALLED, lot: RECALLED_LOT });
+    await page.getByRole("button", { name: /^registra$/i }).click();
+    await expect(page.getByTestId("register-entry").filter({ hasText: RECALLED })).toContainText("Conforme", { timeout: 10_000 });
+
+    await page.goto("/?sezione=lotti");
+    await page.getByLabel("Cerca lotto").fill(RECALLED_LOT);
+    await page.getByTestId("lot-row").filter({ hasText: RECALLED }).click({ timeout: 10_000 });
+    await page.getByRole("button", { name: "Ritira prodotto" }).click();
+    const form = page.getByRole("group", { name: "Ritiro prodotto" });
+    await expect(form.getByRole("button", { name: "Conferma il ritiro" })).toBeDisabled();
+    await form.getByLabel(/motivo del ritiro/i).fill("Richiamo del produttore per Listeria");
+    await form.getByRole("button", { name: "Conferma il ritiro" }).click();
+    await expect(page.getByText("Ritirato", { exact: true })).toBeVisible({ timeout: 10_000 });
+    await expect(page.getByRole("button", { name: "Ritira prodotto" })).toHaveCount(0);
+
+    // Fuori dal magazzino: non compare più tra i lotti disponibili.
+    await page.getByRole("button", { name: "Tutti i lotti" }).click();
+    await page.getByRole("button", { name: "In magazzino" }).click();
+    await page.getByLabel("Cerca lotto").fill(RECALLED_LOT);
+    await expect(page.getByTestId("lot-row").filter({ hasText: RECALLED })).toHaveCount(0);
+
+    // La non conformità aperta documenta il ritiro.
+    await page.goto("/?sezione=registro&registro=nonconformita");
+    const entry = page.getByTestId("register-entry").filter({ hasText: "Ritiro prodotto" }).first();
+    await expect(entry).toBeVisible({ timeout: 10_000 });
+    await expect(entry).toContainText(/aperta/i);
+  });
+
+  test("ritiro: anche le produzioni che contengono il lotto, pure indirettamente", () => {
+    const lots = [
+      { id: "carne", product: "Carne", code: "C1", status: "disponibile" },
+      { id: "ragu", product: "Ragù", code: "P-1", status: "disponibile", ingredientLotIds: ["carne"] },
+      { id: "lasagna", product: "Lasagna", code: "P-2", status: "disponibile", ingredientLotIds: ["ragu"] },
+      { id: "vecchio", product: "Ragù vecchio", code: "P-0", status: "esaurito", ingredientLotIds: ["carne"] },
+      { id: "altro", product: "Pesto", code: "P-3", status: "disponibile", ingredientLotIds: [] },
+    ];
+    expect(recallChain(lots, "carne").map((l) => l.id)).toEqual(["ragu", "lasagna"]);
+    const nc = recallNonConformity(lots[0], recallChain(lots, "carne"), "  Richiamo  ");
+    expect(nc.status).toBe("aperta");
+    expect(nc.description).toBe("Carne, lotto C1: Richiamo");
+    expect(nc.action).toContain("Ragù (lotto P-1), Lasagna (lotto P-2)");
   });
 });

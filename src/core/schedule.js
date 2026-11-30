@@ -16,13 +16,14 @@ import { columnForLog } from "./temperatureGrid.js";
 // apertura ore 10, servizio ore 13, chiusura ore 21. Una lettura conta per
 // il momento se cade nella sua colonna (fascia scelta, o ora per le letture
 // registrate con le fasce di prima).
-export const MOMENT_TO_SLOT = { apertura: "ore-10", servizio: "ore-13", chiusura: "ore-21" };
+export const MOMENT_TO_SLOT = { apertura: "ore-10", servizio: "ore-13", pomeriggio: "ore-18", chiusura: "ore-21" };
 const WEEKDAY_IDS = ["dom", "lun", "mar", "mer", "gio", "ven", "sab"];
 const WEEKDAY_LABELS = { lun: "lunedì", mar: "martedì", mer: "mercoledì", gio: "giovedì", ven: "venerdì", sab: "sabato", dom: "domenica" };
 
 export const SECTIONS = [
   { id: "apertura", label: "Apertura" },
   { id: "servizio", label: "Durante il servizio" },
+  { id: "pomeriggio", label: "Pomeriggio" },
   { id: "chiusura", label: "Chiusura" },
   { id: "giornata", label: "In giornata" },
   { id: "settimana", label: "Questa settimana" },

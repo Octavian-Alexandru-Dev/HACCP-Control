@@ -275,7 +275,7 @@
         "admin"
       ],
       "status": "implemented",
-      "description": "Prepara la check-list d'inizio lavoro (scheda del manuale: locali, rifiuti, utensili, celle, piani, vesti, monili, mani lavate, ferite, temperature 0/+4 °C). Servono le risposte a tutte le domande (id da haccp_registri_cerca); per ogni anomalia i numeri delle azioni correttive della scheda.",
+      "description": "Prepara la check-list d'inizio lavoro (scheda del manuale: locali, rifiuti, attrezzature, utensili, celle, piani, vesti, monili, mani lavate, ferite, temperature 0/+4 °C e congelatori -18 °C). Servono le risposte a tutte le domande (id da haccp_registri_cerca); per ogni anomalia i numeri delle azioni correttive della scheda.",
       "examples": [
         "check-list fatta, tutto a posto",
         "check-list: tutto ok tranne che le mani non erano lavate, le ho lavate"

@@ -1,5 +1,5 @@
 // Check-list a domande (scheda "Check-list inizio lavoro" del manuale del
-// locale, modello SIGRA): ogni giorno, prima di iniziare, il rilevatore
+// locale, modello SIGRA, § 8.6.1: anche attrezzature e congelatori): ogni giorno, prima di iniziare, il rilevatore
 // risponde a una serie di domande; una risposta "anomala" richiede di
 // scegliere le azioni correttive previste dalla scheda (in più, volendo,
 // una nota). Logica pura: la usano registers.js (regola di conformità),
@@ -18,6 +18,8 @@ export const CHECKLIST_INIZIO_LAVORO = {
       actions: ["Non iniziare la lavorazione", "Provvedere alla pulizia dei locali"] },
     { id: "rifiuti", text: "Sono presenti rifiuti o materiali estranei alla lavorazione?", short: "Rifiuti o materiali estranei", ok: false,
       actions: ["Allontanare i rifiuti o materiali estranei alla lavorazione", "Ripristinare le condizioni igieniche dei locali e delle superfici"] },
+    { id: "attrezzature", text: "Le attrezzature sono pulite?", short: "Attrezzature pulite", ok: true,
+      actions: ["Non utilizzarle per la lavorazione", "Provvedere alla pulizia delle attrezzature"] },
     { id: "utensili", text: "Gli utensili sono puliti e sanificati?", short: "Utensili puliti e sanificati", ok: true,
       actions: ["Non utilizzarli per la lavorazione", "Provvedere alla pulizia degli utensili"] },
     { id: "celle", text: "Le celle frigorifere/armadi sono pulite?", short: "Celle e armadi puliti", ok: true,
@@ -34,6 +36,8 @@ export const CHECKLIST_INIZIO_LAVORO = {
       actions: ["Non iniziare la lavorazione", "Provvedere alla copertura delle parti mediante protezioni impermeabili quali guanti"] },
     { id: "temperature", text: "Le temperature di cella, armadi e banco per la conservazione del prodotto fresco sono idonee (0 / +4 °C)?", short: "Temperature 0 / +4 °C", ok: true,
       actions: ["Verificare il funzionamento del termostato o del termometro", "Verificare il funzionamento della cella"] },
+    { id: "temperature-congelatori", text: "Le temperature delle apparecchiature per congelati e surgelati sono idonee (-18 °C)?", short: "Temperature congelatori -18 °C", ok: true,
+      actions: ["Verificare il funzionamento del termostato o del termometro", "Spostare i prodotti in un altro congelatore", "Valutare l'idoneità dei prodotti"] },
   ],
 };
 
