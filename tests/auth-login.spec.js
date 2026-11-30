@@ -1,6 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
-import { TEST_NO_ROLE, TEST_USERNAME } from "./test-env";
+import { TEST_NO_ROLE, TEST_USERNAME, TEST_CASSA } from "./test-env";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
@@ -21,6 +21,14 @@ test("account autenticato senza ruolo vede il messaggio dedicato", async ({ page
   await staffLogin(page, TEST_NO_ROLE);
   await expect(page.getByText(/account senza ruolo/i)).toBeVisible({ timeout: 10_000 });
   await expect(page.getByRole("button", { name: /esci/i })).toBeVisible();
+});
+
+// L'account della cassa del menù legge i registri per lo scontrino dello
+// stato HACCP, ma nell'app HACCP non entra.
+test("l'account della cassa (sola lettura) non entra nell'app", async ({ page }) => {
+  await staffLogin(page, TEST_CASSA);
+  await expect(page.getByText(/accesso non consentito/i)).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByRole("navigation", { name: "Sezioni" })).toHaveCount(0);
 });
 
 // Accesso unificato con il menù: stessi account, si entra con il nome utente

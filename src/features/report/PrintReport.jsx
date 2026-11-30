@@ -338,7 +338,7 @@ export default function PrintReport() {
   );
 }
 
-function PrintStyle() {
+export function PrintStyle() {
   return (
     <style>{`
       body { margin: 0; background: #fff; color: #1B1F1C; font-family: 'Roboto', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; }

@@ -39,6 +39,25 @@ con lo stesso `id`. Le registrazioni già fatte non vengono mai toccate.
 "Rimuovi piano" fa tornare la dashboard ai controlli di base, senza
 cancellare anagrafiche né registrazioni.
 
+## Quando cambiano apparecchi, zone o pulizie
+
+Il piano si può anche **esportare dall'app**: si aggiorna l'Anagrafica
+(apparecchi nuovi o dismessi, limiti di temperatura, pulizie, fornitori),
+poi *Impostazioni → Piano HACCP → Esporta piano aggiornato*:
+
+- **Scarica il piano (JSON)**: stesso formato di questo documento, con gli
+  `id` del piano importato conservati (quelli nuovi ricavati dal nome) e
+  l'elenco delle modifiche in `notes`. Si può reimportare, o dare
+  all'agente / al consulente insieme al manuale per la revisione.
+- **Stampa l'allegato**: zone, apparecchi con i limiti, piano di pulizia,
+  fornitori, controlli e modifiche, con lo spazio per la firma del
+  responsabile HACCP.
+
+Limiti, CCP, registri del manuale e documenti restano quelli del piano
+importato; i controlli che puntavano a un apparecchio o a una pulizia
+tolti perdono quel riferimento (o spariscono) e sono elencati tra le
+modifiche da rivedere.
+
 ## Prompt per l'agente
 
 Allega il PDF del manuale e il file `piano-haccp.schema.json`, poi incolla:

@@ -15,7 +15,7 @@
 // case-insensitive and "./DemoData" resolved to demoData.js (blank page).
 import React, { Suspense, lazy, useEffect, useState } from "react";
 import {
-  ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, ChefHat, Boxes, BookOpen, BookMarked, BookText, Package, Settings as SettingsIcon,
+  ShieldCheck, Thermometer, SprayCan, FileDown, UserCircle, ChefHat, Boxes, BookOpen, BookMarked, BookText, Package, Receipt, Settings as SettingsIcon,
 } from "lucide-react";
 import { useUrlState, FALLBACK_STYLE, useWide } from "../ui/shared";
 import { AppLayout } from "./Navigation";
@@ -27,7 +27,8 @@ import { registerIcon } from "../ui/icons";
 import { subscribeModules, isModuleEnabled } from "../features/settings/settings";
 import { usePlanDoc, planCustomRegisters } from "../features/plan/plan";
 import { MOMENT_TO_SLOT } from "../core/schedule";
-import { DEMO_TOOLS } from "./env";
+import { useDemoTools, useInstallMode } from "./installMode";
+import InstallBanner from "./InstallBanner.jsx";
 import SyncBanner from "./SyncBanner.jsx";
 import { applyAppearance } from "../ui/appearance";
 
@@ -38,6 +39,7 @@ const Admin = lazy(() => import("../features/admin/Admin.jsx"));
 const Report = lazy(() => import("../features/report/Report.jsx"));
 const Profile = lazy(() => import("../staff/Profile.jsx"));
 const PrintReport = lazy(() => import("../features/report/PrintReport.jsx"));
+const PrintPlan = lazy(() => import("../features/plan/PrintPlan.jsx"));
 const RegisterView = lazy(() => import("../features/registers/RegisterView.jsx"));
 const Production = lazy(() => import("../features/traceability/Production.jsx"));
 const Traceability = lazy(() => import("../features/traceability/Traceability.jsx"));
@@ -48,6 +50,7 @@ const PlanView = lazy(() => import("../features/plan/PlanView.jsx"));
 const Products = lazy(() => import("../features/catalog/Products.jsx"));
 const Settings = lazy(() => import("../features/settings/Settings.jsx"));
 const DemoData = lazy(() => import("../features/demo/DemoData.jsx"));
+const ReceiptPreview = lazy(() => import("../features/receipt/ReceiptPreview.jsx"));
 
 function AppShell() {
   const session = useStaffSession();
@@ -62,6 +65,8 @@ function AppShell() {
   const canAdmin = ready && session.role === "admin";
   const canOperate = ready && (session.role === "operatore" || session.role === "admin");
   const planDoc = usePlanDoc(ready);
+  const installMode = useInstallMode(ready);
+  const demoTools = useDemoTools(ready);
   const wide = useWide();
   const customDefs = planCustomRegisters(planDoc);
 
@@ -113,6 +118,7 @@ function AppShell() {
         canAdmin && { key: "anagrafica", label: "Anagrafica", icon: ShieldCheck, area: "anagrafica" },
         canAdmin && { key: "ricette", label: "Ricette", icon: BookMarked, area: "ricette" },
         canAdmin && { key: "report", label: "Esporta report", icon: FileDown, area: "report" },
+        canOperate && { key: "scontrino", label: "Scontrino stato HACCP", icon: Receipt, area: "scontrino" },
         canOperate && { key: "guida", label: "Guida HACCP", icon: BookOpen, area: "guida" },
         ready && { key: "profilo", label: "Profilo", icon: UserCircle, area: "profilo" },
         ready && { key: "impostazioni", label: "Impostazioni", icon: SettingsIcon, area: "impostazioni", pinned: true },
@@ -151,6 +157,7 @@ function AppShell() {
     <Suspense fallback={<StaffLoadingScreen />}>
       <SyncBanner />
       <AppLayout wide={wide} groups={groups} activeKey={activeKey} session={session} onChoose={(opt) => go(opt.area, { registro: opt.registro })}>
+      {installMode && <InstallBanner canAdmin={canAdmin} onOpen={() => go("impostazioni")} />}
       {(() => {
         switch (area) {
           case "temperature": return canOperate ? <TemperatureCheck key={moment || "-"} initialSlot={moment ? MOMENT_TO_SLOT[moment] : null} onBack={onBack} /> : dashboard;
@@ -159,6 +166,7 @@ function AppShell() {
           case "produzioni": return canOperate ? <Production onBack={onBack} /> : dashboard;
           case "lotti": return canOperate ? <Traceability key={lotFilter || "default"} initialFilter={lotFilter || "disponibili"} planDoc={planDoc} onBack={onBack} /> : dashboard;
           case "guida": return canOperate ? <Guide onBack={onBack} /> : dashboard;
+          case "scontrino": return canOperate ? <ReceiptPreview planDoc={planDoc} modules={modules} onBack={onBack} /> : dashboard;
           case "piano": return canOperate ? <PlanView planDoc={planDoc} canAdmin={canAdmin} go={go} onBack={onBack} /> : dashboard;
           // Il vecchio indirizzo dell'importazione (Anagrafica → piano) porta in Impostazioni.
           case "anagrafica": return canAdmin
@@ -170,8 +178,9 @@ function AppShell() {
           case "profilo": return <Profile onBack={onBack} />;
           case "impostazioni": return <Settings groups={groups} session={session} planDoc={planDoc} focusPlan={tab === "piano"} onBack={onBack} onOpenDemo={() => go("demo")} />;
           // Dati demo: pagina secondaria di Impostazioni, solo admin e solo
-          // in ambiente di demo (env.js). Altrove l'URL porta alla home.
-          case "demo": return canAdmin && DEMO_TOOLS ? <DemoData onBack={() => go("impostazioni")} /> : dashboard;
+          // in ambiente di demo (env.js) o in modalità installazione
+          // (installMode.js). Altrove l'URL porta alla home.
+          case "demo": return canAdmin && demoTools ? <DemoData onBack={() => go("impostazioni")} /> : dashboard;
           default: return dashboard;
         }
       })()}
@@ -190,10 +199,10 @@ function printMode() {
 
 export default function App() {
   const mode = printMode();
-  if (mode === "1" || mode === "label") {
+  if (mode === "1" || mode === "label" || mode === "piano") {
     return (
       <Suspense fallback={<div style={FALLBACK_STYLE}>Caricamento…</div>}>
-        {mode === "label" ? <Label /> : <PrintReport />}
+        {mode === "label" ? <Label /> : mode === "piano" ? <PrintPlan /> : <PrintReport />}
       </Suspense>
     );
   }

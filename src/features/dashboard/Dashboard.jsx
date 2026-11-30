@@ -32,18 +32,13 @@ import { subscribeTodayLogs } from "../temperature/temperatureLogs";
 import { subscribeTodayCleaningLogs } from "../cleaning/cleaningLogs";
 import { subscribeEntriesSince, subscribeOpenNonConformities, subscribeRecentEntries } from "../registers/registerEntries";
 import { subscribeLots, expiryState, daysToExpiry } from "../traceability/lots";
-import { effectiveControls, buildSchedule, complianceRate, startOfMonth } from "../../core/schedule";
+import { effectiveControls, buildSchedule, complianceRate } from "../../core/schedule";
 import { planLimits, planCustomRegisters } from "../plan/plan";
 import { saveHint, hintVisible } from "../../staff/staffProfile";
+import { reportWindowStart, buildStatusReport } from "../../core/statusReport.js";
+import MonthSummary from "../receipt/MonthSummary.jsx";
 
 const TODAY_LABEL = new Intl.DateTimeFormat("it-IT", { weekday: "long", day: "numeric", month: "long" });
-
-function since(daysBack, extra) {
-  const d = new Date();
-  d.setHours(0, 0, 0, 0);
-  d.setDate(d.getDate() - daysBack);
-  return extra && extra < d ? extra : d;
-}
 
 function useDashboardData() {
   const [zones, setZones] = useState([]);
@@ -57,19 +52,22 @@ function useDashboardData() {
   const [maintenance, setMaintenance] = useState([]);
   const [training, setTraining] = useState([]);
   const log = (what) => (err) => console.error(`[dashboard] Errore ${what}:`, err);
-  const windowStart = useMemo(() => since(6, startOfMonth(new Date())), []);
+  // Ultimi 30 giorni (resoconto in cima alla Home, core/statusReport.js),
+  // dall'inizio della settimana e del mese in cui cadono.
+  const windowStart = useMemo(() => reportWindowStart(new Date()), []);
+  const [logsReady, setLogsReady] = useState(false);
 
   useEffect(() => subscribeZones(setZones, log("zone")), []);
   useEffect(() => subscribeEquipment(setEquipment, log("apparecchi")), []);
   useEffect(() => subscribeCleaningTasks(setCleaningTasks, log("pulizie")), []);
-  useEffect(() => subscribeTodayLogs(since(6), setTempLogs, log("temperature")), []);
+  useEffect(() => subscribeTodayLogs(windowStart, (l) => { setTempLogs(l); setLogsReady(true); }, log("temperature")), [windowStart]);
   useEffect(() => subscribeTodayCleaningLogs(windowStart, setCleaningLogs, log("storico pulizie")), [windowStart]);
   useEffect(() => subscribeEntriesSince(windowStart, setEntries, log("registri")), [windowStart]);
   useEffect(() => subscribeLots(setLots, log("lotti")), []);
   useEffect(() => subscribeOpenNonConformities(setOpenNc, log("non conformità")), []);
   useEffect(() => subscribeRecentEntries("manutenzione", setMaintenance, log("manutenzioni"), 100), []);
   useEffect(() => subscribeRecentEntries("formazione", setTraining, log("formazione"), 100), []);
-  return { zones, equipment, cleaningTasks, tempLogs, cleaningLogs, entries, lots, openNc, maintenance, training };
+  return { zones, equipment, cleaningTasks, tempLogs, cleaningLogs, entries, lots, openNc, maintenance, training, logsReady };
 }
 
 /* ------------------------------ pezzi UI ------------------------------ */
@@ -266,9 +264,9 @@ function AreaOverview({ data, modules, planDoc, customDefs, limits, go }) {
   const zoneName = (id) => data.zones.find((z) => z.id === id)?.name || "";
   const equipment = data.equipment.filter((e) => e.active !== false);
   const todayTemps = data.tempLogs.filter((l) => isToday(measuredAt(l)));
-  const weekOut = data.tempLogs.filter((l) => l.outOfRange).length;
-  const todayClean = data.cleaningLogs.filter((l) => isToday(measuredAt(l)));
   const weekStart = daysAgo(6);
+  const weekOut = data.tempLogs.filter((l) => l.outOfRange && (toDate(measuredAt(l)) || new Date()) >= weekStart).length;
+  const todayClean = data.cleaningLogs.filter((l) => isToday(measuredAt(l)));
   const recentEntries = data.entries.filter((e) => (toDate(measuredAt(e)) || new Date()) >= weekStart);
   const registers = allRegisters(customDefs).filter((r) => r.custom || modules?.[r.id] !== false);
   const productions = data.entries.filter((e) => e.registerType === "produzione");
@@ -413,6 +411,10 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
     entries: data.entries, customLabels,
   });
 
+  const statusReport = useMemo(() => buildStatusReport({
+    controls: enabledControls, equipment: data.equipment, tempLogs: data.tempLogs, cleaningLogs: data.cleaningLogs,
+    entries: data.entries, openNc: data.openNc, customLabels,
+  }), [data.equipment, data.tempLogs, data.cleaningLogs, data.entries, data.openNc, planDoc, modules, data.cleaningTasks]); // eslint-disable-line react-hooks/exhaustive-deps
   const compliance = complianceRate({ tempLogs: data.tempLogs, entries: data.entries });
   const expired = data.lots.filter((l) => expiryState(l, new Date(), limits.expiryWarningDays) === "scaduto").length;
   const expiring = data.lots.filter((l) => expiryState(l, new Date(), limits.expiryWarningDays) === "in-scadenza").length;
@@ -526,6 +528,7 @@ export default function Dashboard({ session, groups, modules, planDoc, canAdmin,
   const main = (
     <div style={{ display: "flex", flexDirection: "column", gap: SPACE.lg }}>
       {header}
+      {data.logsReady && <MonthSummary report={statusReport} onOpen={openTask} onPreview={() => go("scontrino")} />}
       {planDoc !== undefined && !fromPlan && canAdmin && <ImportPlanBanner session={session} go={go} />}
       {alerts.length > 0 && <div style={{ display: "flex", flexWrap: "wrap", gap: SPACE.sm }} aria-label="Avvisi">{alerts}</div>}
       {kpis}

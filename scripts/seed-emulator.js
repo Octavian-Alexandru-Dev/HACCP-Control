@@ -24,6 +24,8 @@ export const SEED_ACCOUNTS = {
   username: { email: "cuoco@staff.masseria.local", password: "Test1234!", name: "Cuoco di test", role: "operatore" },
   // Solo per la pulizia tra un test e l'altro (tests/firestore-cleanup.js):
   // admin in modalità demo, l'unico modo per cancellare voci di registro.
+  // Account della cassa del menù: legge i registri, non scrive (regole).
+  cassa: { email: "cassa@test.local", password: "Test1234!", name: "Cassa", role: "cassa", technical: true },
   pulizia: { email: "pulizia@test.local", password: "Test1234!", name: "Pulizia test", role: "admin", demoMode: true, technical: true },
 };
 

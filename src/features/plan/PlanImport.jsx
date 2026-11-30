@@ -4,11 +4,84 @@
 // l'Anagrafica. Flusso in tre passi, niente scritture prima della
 // conferma: scegli il file → controllo con errori leggibili o riepilogo di
 // cosa verrà creato/aggiornato → "Importa piano".
+//
+// "Esporta piano aggiornato": quando cambiano apparecchi, zone, pulizie o
+// fornitori, si aggiorna l'Anagrafica e da qui si scarica lo stesso piano
+// (stesso formato, reimportabile) ricostruito dall'anagrafica, con l'elenco
+// delle modifiche; e un allegato da stampare per la revisione del manuale
+// (core/planExport.js, PrintPlan.jsx).
 import React, { useState, useEffect, useRef } from "react";
-import { Check, Trash2, Upload, BookText, AlertTriangle } from "lucide-react";
+import { Check, Trash2, Upload, BookText, AlertTriangle, Download, Printer, RefreshCw } from "lucide-react";
 import { PrimaryButton, SecondaryButton, TYPE, SPACE } from "../../ui/shared";
-import { parsePlanText, previewPlanImport, importPlan, removePlan } from "./plan";
+import { parsePlanText, previewPlanImport, importPlan, removePlan, loadUpdatedPlan } from "./plan";
+import { planFileName } from "../../core/planExport.js";
+import { PLAN_PRINT_KEY } from "./PrintPlan.jsx";
 import { useStaffSession } from "../../staff/staff-shared";
+
+function PlanExport({ planDoc, session }) {
+  const [result, setResult] = useState(null); // { plan, changeLines }
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const prepare = async () => {
+    setBusy(true);
+    setError("");
+    try {
+      setResult(await loadUpdatedPlan(planDoc));
+    } catch (err) {
+      console.error("[piano] Esportazione non riuscita:", err);
+      setError("Impossibile leggere l'anagrafica. Riprova.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const download = () => {
+    const blob = new Blob([`${JSON.stringify(result.plan, null, 2)}\n`], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = planFileName(result.plan);
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const print = () => {
+    sessionStorage.setItem(PLAN_PRINT_KEY, JSON.stringify({ ...result, generatedAt: new Date().toISOString(), generatedByName: session.name }));
+    window.open("/?print=piano", "_blank");
+  };
+
+  return (
+    <div role="region" aria-label="Esporta piano aggiornato" style={{ marginTop: SPACE.lg, paddingTop: SPACE.md, borderTop: "1px solid var(--line)" }}>
+      <div style={{ fontWeight: 700, fontSize: TYPE.body, marginBottom: 4 }}>Esporta piano aggiornato</div>
+      <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)", marginBottom: SPACE.md, lineHeight: 1.5 }}>
+        Sono cambiati apparecchi, zone, pulizie o fornitori? Aggiorna l'Anagrafica, poi scarica il piano ricostruito da lì
+        (stesso formato, si può reimportare) e l'allegato da stampare con le modifiche, per la revisione del manuale con il consulente.
+        Limiti, CCP e documenti restano quelli del piano importato.
+      </div>
+      <SecondaryButton onClick={prepare} disabled={busy}><RefreshCw size={15} /> {busy ? "Lettura dell'anagrafica…" : "Prepara piano aggiornato"}</SecondaryButton>
+      {error && <div role="alert" style={{ marginTop: SPACE.sm, color: "var(--danger)", fontSize: TYPE.small }}>{error}</div>}
+      {result && (
+        <div data-testid="plan-export" style={{ marginTop: SPACE.md, background: "var(--bg-alt)", borderRadius: 10, padding: SPACE.md, fontSize: TYPE.small }}>
+          <div style={{ fontWeight: 700, marginBottom: 6 }}>
+            {result.changeLines.length === 0 ? "Nessuna modifica rispetto al piano importato." : `Modifiche rispetto al piano importato (${result.changeLines.length}):`}
+          </div>
+          {result.changeLines.length > 0 && (
+            <ul aria-label="Modifiche" style={{ margin: 0, paddingLeft: 18, lineHeight: 1.6 }}>
+              {result.changeLines.map((l) => <li key={l}>{l}</li>)}
+            </ul>
+          )}
+          <div style={{ display: "flex", gap: SPACE.sm, marginTop: SPACE.md, flexWrap: "wrap" }}>
+            <PrimaryButton onClick={download}><Download size={15} /> Scarica il piano (JSON)</PrimaryButton>
+            <SecondaryButton onClick={print}><Printer size={15} /> Stampa l'allegato</SecondaryButton>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 
 export default function PlanImport({ planDoc, focus }) {
   const session = useStaffSession();
@@ -131,6 +204,7 @@ export default function PlanImport({ planDoc, focus }) {
         </div>
       )}
       {message && <div role="status" style={{ marginTop: SPACE.md, color: "var(--ok)", fontWeight: 600, fontSize: TYPE.small }}>{message}</div>}
+      <PlanExport planDoc={planDoc} session={session} />
     </div>
   );
 }

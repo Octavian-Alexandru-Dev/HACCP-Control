@@ -21,6 +21,14 @@ rules_version = '2';
 //   (scrittura sempre negata): esiste solo nell'emulatore (seed) e nel
 //   progetto di demo, creato a mano dalla console. In produzione non c'è,
 //   quindi la modalità demo non sblocca nulla.
+// - Modalità installazione (src/app/installMode.js): nel progetto del
+//   locale, mentre lo si configura, il documento demo/installazione fa
+//   valere le stesse eccezioni della demo. Anche lui si crea solo a mano
+//   dalla console; dall'app l'admin può solo cancellarlo ("Termina
+//   installazione"): spegnerla sì, accenderla no.
+// - Ruolo "cassa": l'account della cassa del menù legge apparecchi, piano di
+//   pulizia, impostazioni e registri (scontrino dello stato HACCP), senza
+//   scrivere nulla.
 
 service cloud.firestore {
   match /databases/{database}/documents {
@@ -37,6 +45,13 @@ service cloud.firestore {
       return get(staffPath()).data;
     }
 
+    // Account della cassa del menù (ruolo "cassa"): legge i registri per
+    // stampare lo scontrino dello stato HACCP, non scrive nulla e non entra
+    // nell'app HACCP.
+    function isReader() {
+      return isStaff() || (signedIn() && exists(staffPath()) && staffData().get('role', '') == 'cassa');
+    }
+
     function isStaff() {
       return signedIn() && exists(staffPath())
         && staffData().get('role', '') in ['admin', 'operatore'];
@@ -47,7 +62,8 @@ service cloud.firestore {
     }
 
     function isDemoProject() {
-      return exists(/databases/$(database)/documents/demo/progetto);
+      return exists(/databases/$(database)/documents/demo/progetto)
+        || exists(/databases/$(database)/documents/demo/installazione);
     }
 
     function demoEditing() {
@@ -82,7 +98,8 @@ service cloud.firestore {
 
     match /demo/{docId} {
       allow read: if isStaff();
-      allow write: if false;
+      allow create, update: if false;
+      allow delete: if docId == 'installazione' && isAdmin();
     }
 
     match /haccpStaff/{uid} {
@@ -101,11 +118,11 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /equipment/{id} {
-      allow read: if isStaff();
+      allow read: if isReader();
       allow write: if isAdmin();
     }
     match /cleaningTasks/{id} {
-      allow read: if isStaff();
+      allow read: if isReader();
       allow write: if isAdmin();
     }
     match /suppliers/{id} {
@@ -121,7 +138,7 @@ service cloud.firestore {
       allow write: if isAdmin();
     }
     match /settings/{id} {
-      allow read: if isStaff();
+      allow read: if isReader();
       allow write: if isAdmin();
     }
 
@@ -129,7 +146,7 @@ service cloud.firestore {
     // range, vedi src/temperatureLogs.js); si corregge solo il valore e la
     // nota, entro 15 minuti.
     match /temperatureLogs/{id} {
-      allow read: if isStaff();
+      allow read: if isReader();
       allow create: if validNewEntry() || demoEditing();
       allow update: if authorCorrection(['value', 'outOfRange', 'correctiveNote']) || demoEditing();
       allow delete: if demoEditing();
@@ -137,7 +154,7 @@ service cloud.firestore {
 
     // Pulizie fatte: registro neutro, mai un contatore di mansioni saltate.
     match /cleaningLogs/{id} {
-      allow read: if isStaff();
+      allow read: if isReader();
       allow create: if validNewEntry() || demoEditing();
       allow update: if authorCorrection(['note']) || demoEditing();
       allow delete: if demoEditing();
@@ -147,7 +164,7 @@ service cloud.firestore {
     // correzione dell'autore, chiunque del personale può chiudere una non
     // conformità aperta (stato → chiusa, con chi e quando), anche dal bot.
     match /registerEntries/{id} {
-      allow read: if isStaff();
+      allow read: if isReader();
       allow create: if validNewEntry() || demoEditing();
       allow update: if authorCorrection(['values', 'nonConforming', 'reasons', 'correctiveNote'])
         || demoEditing()

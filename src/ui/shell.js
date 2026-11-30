@@ -13,7 +13,7 @@ export const useShell = () => useContext(ShellContext);
 // il pulsante "HACCP" (haccpLink.js nel repo del menù).
 export const MENU_STAFF_URL = "https://menu.masseria-della-piana.it/?area=staff";
 
-export const ROLE_LABELS = { admin: "Amministratore", operatore: "Operatore" };
+export const ROLE_LABELS = { admin: "Amministratore", operatore: "Operatore", cassa: "Cassa (sola lettura)" };
 
 export const TOP_BAR_HEIGHT = 64;
 export const BOTTOM_NAV_HEIGHT = 72;

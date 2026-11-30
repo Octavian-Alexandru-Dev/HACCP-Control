@@ -9,10 +9,10 @@ import { test, expect } from "@playwright/test";
 import { initializeApp } from "firebase/app";
 import { getAuth, connectAuthEmulator, signInWithEmailAndPassword } from "firebase/auth";
 import {
-  getFirestore, connectFirestoreEmulator, doc, getDoc, setDoc, updateDoc, deleteDoc, collection,
+  getFirestore, connectFirestoreEmulator, doc, getDoc, getDocs, setDoc, updateDoc, deleteDoc, collection, query, where,
   serverTimestamp, Timestamp,
 } from "firebase/firestore";
-import { TEST_ADMIN, TEST_OPERATOR, TEST_NO_ROLE, TEST_CLEANUP } from "./test-env";
+import { TEST_ADMIN, TEST_OPERATOR, TEST_NO_ROLE, TEST_CLEANUP, TEST_CASSA } from "./test-env";
 
 const RUN_ID = Math.floor(Math.random() * 1e6);
 let n = 0;
@@ -95,6 +95,22 @@ test.describe("Regole di sicurezza", () => {
     // Modalità demo in un progetto di demo: si modifica e si cancella.
     await allowed(updateDoc(ref, { value: 1 }));
     await allowed(deleteDoc(ref));
+  });
+
+  test("la cassa del menù legge apparecchi, pulizie, impostazioni e registri, ma non scrive nulla", async () => {
+    const cassa = await as(TEST_CASSA);
+    await allowed(getDoc(doc(cassa.db, "equipment", "eq-frigo-carni")));
+    await allowed(getDocs(collection(cassa.db, "cleaningTasks")));
+    await allowed(getDoc(doc(cassa.db, "settings", "modules")));
+    await allowed(getDocs(query(collection(cassa.db, "temperatureLogs"), where("recordedAt", ">=", Timestamp.fromMillis(Date.now() - 86400_000)))));
+    await allowed(getDocs(collection(cassa.db, "cleaningLogs")));
+    await allowed(getDocs(collection(cassa.db, "registerEntries")));
+    // Nessuna scrittura, e niente oltre ciò che serve allo scontrino.
+    await denied(setDoc(doc(collection(cassa.db, "temperatureLogs")), reading(cassa)));
+    await denied(setDoc(doc(collection(cassa.db, "registerEntries")), { registerType: "cotture", userId: cassa.uid, userName: cassa.name, recordedAt: Timestamp.now(), createdAt: serverTimestamp() }));
+    await denied(setDoc(doc(cassa.db, "settings", "modules"), { cotture: false }, { merge: true }));
+    await denied(getDoc(doc(cassa.db, "zones", "zone-cucina")));
+    await denied(getDocs(collection(cassa.db, "lots")));
   });
 
   test("la modalità demo non si può attivare creando il documento di progetto", async () => {

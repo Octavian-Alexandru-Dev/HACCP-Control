@@ -169,7 +169,9 @@ test.describe("Dati demo (admin)", () => {
       await line.getByRole("button", { name: "Correggi la lettura 5,5 °C" }).click();
       await page.getByLabel("Valore corretto").fill("5,6");
       await page.getByRole("button", { name: "Salva correzione" }).click();
-      await expect(page.getByTestId("reading-line").filter({ hasText: "5,6 °C" }).getByTestId("reading-corrected")).toContainText("Corretta da Valentin");
+      // "prima: 5,5 °C" identifica questa lettura: temperature-check.spec.js
+      // può scrivere un'altra lettura da 5,6 °C (valore casuale per run).
+      await expect(page.getByTestId("reading-line").filter({ hasText: "5,6 °C" }).filter({ hasText: "prima: 5,5 °C" }).getByTestId("reading-corrected")).toContainText("Corretta da Valentin");
     } finally {
       await remove();
     }

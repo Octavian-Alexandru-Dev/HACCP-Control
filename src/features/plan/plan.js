@@ -24,6 +24,7 @@ import { useEffect, useState } from "react";
 import { db } from "../../firebase/firebase-db";
 import { REGISTERS, mergeLimits } from "../../core/registers";
 import { normalize } from "../traceability/lots";
+import { buildUpdatedPlan } from "../../core/planExport.js";
 
 export const PLAN_DOC = ["settings", "plan"];
 export const BUILTIN_REGISTERS = [
@@ -173,6 +174,15 @@ export function parsePlanText(text) {
 async function readCollection(name) {
   const snap = await getDocs(collection(db, name));
   return snap.docs.map((d) => ({ id: d.id, ...d.data() }));
+}
+
+// Piano aggiornato dall'anagrafica attuale (core/planExport.js), con
+// l'elenco delle modifiche rispetto al piano importato.
+export async function loadUpdatedPlan(planDoc, { establishmentName = "" } = {}) {
+  const [zones, equipment, cleaningTasks, suppliers] = await Promise.all(
+    ["zones", "equipment", "cleaningTasks", "suppliers"].map(readCollection)
+  );
+  return buildUpdatedPlan({ planDoc, zones, equipment, cleaningTasks, suppliers, establishmentName });
 }
 
 // Abbina ogni elemento del piano a un documento esistente (stesso planId,

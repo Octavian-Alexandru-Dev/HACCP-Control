@@ -3,7 +3,7 @@ import { staffLogin } from "./helpers/staffLogin";
 import { TEST_ADMIN } from "./test-env";
 import {
   deleteTestZoneByName, deleteTestEquipmentByName, deleteTestCleaningTaskByName, deleteTestSupplierByName,
-  deleteTestRegisterEntriesByType, deleteTestRegisterEntriesByProduct,
+  deleteTestRegisterEntriesByType, deleteTestRegisterEntriesByProduct, createTestEquipment,
 } from "./firestore-cleanup";
 
 // Piano HACCP da manuale (plan.js, schedule.js, Dashboard.jsx, PlanView.jsx).
@@ -16,6 +16,7 @@ const TASK = `Pulizia piano ${RUN_ID}`;
 const SUPPLIER = `Fornitore piano ${RUN_ID}`;
 const CUSTOM_ID = `forno-${RUN_ID}`;
 const PRODUCT = `Pane test ${RUN_ID}`;
+const NEW_EQUIPMENT = `Abbattitore nuovo ${RUN_ID}`;
 const ALL_BUILTIN = ["inizio-lavoro", "cotture", "abbattimento", "decongelamento", "olio", "accettazione", "manutenzione", "infestanti", "nonconformita", "formazione", "rifiuti"];
 
 const PLAN = {
@@ -48,11 +49,15 @@ async function uploadPlan(page, content, name = "piano.json") {
 }
 
 test.describe("Piano HACCP da manuale", () => {
+  // In ordine: l'esportazione reimporta lo stesso piano, dopo che il test
+  // dell'importazione ha controllato zone e apparecchi "nuovi".
+  test.describe.configure({ mode: "serial" });
   test.afterAll(async () => {
     await deleteTestRegisterEntriesByType(CUSTOM_ID);
     await deleteTestRegisterEntriesByProduct(PRODUCT);
     await deleteTestCleaningTaskByName(TASK);
     await deleteTestEquipmentByName(EQUIPMENT);
+    await deleteTestEquipmentByName(NEW_EQUIPMENT);
     await deleteTestZoneByName(ZONE);
     await deleteTestSupplierByName(SUPPLIER);
   });
@@ -148,5 +153,63 @@ test.describe("Piano HACCP da manuale", () => {
     await expect(page.getByRole("region", { name: "Piano HACCP" }).getByTestId("current-plan")).toContainText(/nessun piano/i, { timeout: 10_000 });
     await page.getByRole("button", { name: "Torna indietro" }).click();
     await expect(page.getByTestId("plan-badge")).toContainText(/controlli di base/i);
+  });
+  test("piano aggiornato dall'anagrafica: modifiche elencate, JSON reimportabile, allegato da stampare", async ({ page, context }) => {
+    page.on("dialog", (d) => d.accept());
+    await page.goto("/?sezione=impostazioni&scheda=piano");
+    await staffLogin(page, TEST_ADMIN);
+    const region = page.getByRole("region", { name: "Piano HACCP" });
+    await uploadPlan(page, JSON.stringify(PLAN), "trattoria.json");
+    await region.getByTestId("plan-preview").getByRole("button", { name: /importa piano/i }).click({ timeout: 10_000 });
+    await expect(region.getByRole("status")).toContainText(/piano importato/i, { timeout: 10_000 });
+    try {
+      const exportRegion = region.getByRole("region", { name: "Esporta piano aggiornato" });
+      // Appena importato, gli elementi del piano non risultano cambiati (il
+      // resto dell'anagrafica dell'emulatore sì: è fuori dal piano di prova;
+      // il caso "nessuna modifica" è in plan-export.spec.js).
+      await exportRegion.getByRole("button", { name: "Prepara piano aggiornato" }).click();
+      await expect(exportRegion.getByTestId("plan-export")).toContainText("Scarica il piano (JSON)", { timeout: 10_000 });
+      await expect(exportRegion.getByTestId("plan-export")).not.toContainText(EQUIPMENT);
+      await expect(exportRegion.getByTestId("plan-export")).not.toContainText(ZONE);
+
+      // Un apparecchio nuovo in anagrafica (es. sostituito nel locale).
+      await createTestEquipment({ name: NEW_EQUIPMENT, zoneName: ZONE, tMin: -40, tMax: 3 });
+      await exportRegion.getByRole("button", { name: "Prepara piano aggiornato" }).click();
+      const changes = exportRegion.getByRole("list", { name: "Modifiche" });
+      await expect(changes).toContainText(`${NEW_EQUIPMENT} (-40/3 °C)`, { timeout: 10_000 });
+      await expect(changes).not.toContainText(EQUIPMENT);
+
+      // Il JSON scaricato è un piano valido: reimportandolo, l'anteprima non ha errori.
+      const downloadPromise = page.waitForEvent("download");
+      await exportRegion.getByRole("button", { name: "Scarica il piano (JSON)" }).click();
+      const download = await downloadPromise;
+      expect(download.suggestedFilename()).toMatch(/^piano-haccp-trattoria-test-\d+-\d{4}-\d{2}-\d{2}\.json$/);
+      const text = await (await download.createReadStream()).toArray().then((chunks) => Buffer.concat(chunks).toString("utf8"));
+      const exported = JSON.parse(text);
+      expect(exported.equipment.map((e) => e.name)).toEqual(expect.arrayContaining([EQUIPMENT, NEW_EQUIPMENT]));
+      expect(exported.equipment.find((e) => e.name === EQUIPMENT).id).toBe("cella"); // id del piano conservato
+      expect(exported.ccp).toEqual(PLAN.ccp);
+      expect(exported.notes).toContain(`${NEW_EQUIPMENT} (-40/3 °C)`);
+      await uploadPlan(page, text, download.suggestedFilename());
+      const preview = region.getByTestId("plan-preview");
+      await expect(preview).toContainText(/Apparecchiature: (\d+) \(0 nuovi, \1 già presenti aggiornati\)/, { timeout: 10_000 });
+      await expect(region.getByRole("alert")).toHaveCount(0);
+      await preview.getByRole("button", { name: "Annulla" }).click();
+
+      // Allegato da stampare, con le modifiche e lo spazio per la firma.
+      const popupPromise = context.waitForEvent("page");
+      await exportRegion.getByRole("button", { name: "Stampa l'allegato" }).click();
+      const popup = await popupPromise;
+      const sheet = popup.getByTestId("plan-print");
+      await expect(sheet).toContainText(`Piano HACCP aggiornato — Trattoria test ${RUN_ID}`, { timeout: 10_000 });
+      await expect(sheet).toContainText(`${NEW_EQUIPMENT} (-40/3 °C)`);
+      await expect(sheet.getByRole("cell", { name: NEW_EQUIPMENT, exact: true })).toBeVisible();
+      await expect(sheet).toContainText("Firma del responsabile HACCP");
+      await popup.close();
+    } finally {
+      await page.goto("/?sezione=impostazioni&scheda=piano");
+      await page.getByRole("region", { name: "Piano HACCP" }).getByRole("button", { name: "Rimuovi piano" }).click({ timeout: 10_000 });
+      await expect(page.getByRole("region", { name: "Piano HACCP" }).getByTestId("current-plan")).toContainText("Nessun piano in uso", { timeout: 10_000 });
+    }
   });
 });

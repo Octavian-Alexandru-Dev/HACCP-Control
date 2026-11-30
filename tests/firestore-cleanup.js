@@ -249,3 +249,56 @@ export async function writeTemperatureLogAs({ authorName, equipmentId, zoneId, v
   });
   return () => deleteDoc(ref);
 }
+
+// Documenti di controllo dell'ambiente (demo/progetto, demo/installazione):
+// l'app non può crearli, quindi si scrivono con l'accesso amministrativo
+// dell'emulatore (token "owner", come il seed). Usati solo da
+// installazione.spec.js, che gira da solo dopo tutti gli altri.
+const OWNER_REST = "http://localhost:8080/v1/projects/demo-haccp-test/databases/(default)/documents";
+const ownerFetch = (path, init = {}) => fetch(`${OWNER_REST}/${path}`, {
+  ...init, headers: { Authorization: "Bearer owner", "Content-Type": "application/json" },
+});
+
+async function setOwnerDoc(path, on, note) {
+  const res = on
+    ? await ownerFetch(path, { method: "PATCH", body: JSON.stringify({ fields: { note: { stringValue: note } } }) })
+    : await ownerFetch(path, { method: "DELETE" });
+  if (!res.ok) throw new Error(`${path}: ${res.status} ${await res.text()}`);
+}
+
+export const setInstallModeDoc = (on) => setOwnerDoc("demo/installazione", on, "Modalità installazione (test).");
+export const setDemoProjectDoc = (on) => setOwnerDoc("demo/progetto", on, "Progetto di demo: la modalità demo è disponibile.");
+export async function ownerDocExists(path) {
+  return (await ownerFetch(path)).ok;
+}
+
+// Una lettura demo (source "demo") di ieri, scritta come la scrive il
+// generatore. Restituisce l'id.
+export async function writeDemoTemperatureLogAsOwner() {
+  const at = new Date(Date.now() - 24 * 3600_000).toISOString();
+  const fields = {
+    equipmentId: { stringValue: "eq-frigo-carni" }, zoneId: { stringValue: "zone-cucina" }, value: { doubleValue: 2.5 },
+    slot: { stringValue: "ore-10" }, source: { stringValue: "demo" }, outOfRange: { booleanValue: false },
+    correctiveNote: { nullValue: null }, userId: { stringValue: "demo" }, userName: { stringValue: "Installazione test" },
+    recordedAt: { timestampValue: at }, createdAt: { timestampValue: at },
+  };
+  const res = await ownerFetch("temperatureLogs", { method: "POST", body: JSON.stringify({ fields }) });
+  if (!res.ok) throw new Error(`temperatureLogs: ${res.status} ${await res.text()}`);
+  return (await res.json()).name.split("/").pop();
+}
+
+export async function countDemoTemperatureLogs() {
+  await ensureSignedIn();
+  return (await getDocs(query(collection(db, "temperatureLogs"), where("source", "==", "demo")))).size;
+}
+
+// Apparecchio aggiunto "a mano" in anagrafica (come dall'app, account
+// admin), nella zona con quel nome. Usato da piano-haccp.spec.js per il
+// piano aggiornato dall'anagrafica.
+export async function createTestEquipment({ name, zoneName, tMin, tMax }) {
+  const { addDoc } = await import("firebase/firestore");
+  await ensureSignedIn();
+  const zone = (await getDocs(query(collection(db, "zones"), where("name", "==", zoneName)))).docs[0];
+  if (!zone) throw new Error(`Zona "${zoneName}" non trovata`);
+  await addDoc(collection(db, "equipment"), { name, zoneId: zone.id, tMin, tMax, kind: "", active: true });
+}

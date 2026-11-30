@@ -19,7 +19,7 @@ import { slotForTime, columnForLog } from "../../core/temperatureGrid.js";
 import {
   subscribeTodayLogs, recordTemperatureLog, TIME_SLOTS, startOfDay, canCorrect, correctTemperatureLog,
 } from "./temperatureLogs";
-import { DEMO_TOOLS } from "../../app/env";
+import { useDemoTools } from "../../app/installMode";
 
 // Le fasce sono le colonne del report (Ore 10/13/18/21): si propone la più
 // vicina all'ora attuale, senza impedire all'operatore di sceglierne
@@ -184,6 +184,7 @@ function TemperatureEntryCard({ equipment, slot, todayLogsForEquipment, userId, 
 // del calendario dei controlli); altrimenti quella suggerita dall'ora.
 export default function TemperatureCheck({ onBack, initialSlot = null }) {
   const session = useStaffSession();
+  const demoTools = useDemoTools(session.status === "ready");
   const [zones, setZones] = useState([]);
   const [equipmentList, setEquipmentList] = useState([]);
   const [todayLogs, setTodayLogs] = useState([]);
@@ -276,7 +277,7 @@ export default function TemperatureCheck({ onBack, initialSlot = null }) {
                   todayLogsForEquipment={logsByEquipment.get(equipment.id) || []}
                   userId={session.user.uid}
                   userName={session.name}
-                  demoMode={DEMO_TOOLS && session.demoMode}
+                  demoMode={demoTools && session.demoMode}
                   now={now}
                 />
               ))

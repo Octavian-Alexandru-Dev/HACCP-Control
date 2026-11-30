@@ -142,6 +142,34 @@ Note:
   ci porta ancora). Nella Home, finché il piano manca, l'admin vede un
   banner con "Ricordamelo domani" / "Non ricordarmelo più", salvati in
   `haccpStaff/{uid}.hints` (`saveHint`, `hintVisible` in staffProfile.js).
+- Stato dei registri (`src/core/statusReport.js`, pura): resoconto degli
+  ultimi 30 giorni (oggi escluso) in cima alla Home (`MonthSummary.jsx`) e
+  scontrino da 42 colonne per la stampante della cassa del menù, con
+  anteprima in `?sezione=scontrino` (`ReceiptPreview.jsx`, mucca anonima in
+  `src/ui/receiptCow.js`: felice/triste/disperata). Riusa `buildSchedule`
+  giorno per giorno; i giorni senza nessuna registrazione si contano a
+  parte; "fermo" = controllo giornaliero senza voci da più di 7 giorni.
+  Solo dati oggettivi, niente nome alla mucca, niente "ritardo". La cassa
+  ne userà una copia: se cambi il formato, ricopia. Test:
+  `status-report.spec.js` (logica) e `status-receipt.spec.js` (UI).
+- Modalità installazione (`src/app/installMode.js`): il documento
+  `demo/installazione` (creato solo a mano dalla console) dà nel progetto
+  del locale gli strumenti demo e le eccezioni delle regole di
+  `demo/progetto`; banner fisso per tutti (`InstallBanner.jsx`); l'admin la
+  chiude da Impostazioni → Dati demo → "Termina installazione" (rimuove i
+  dati demo, poi il documento: le regole lasciano solo cancellarlo).
+  `installazione.spec.js` gira nel progetto Playwright `installazione`,
+  dopo `piano`, da solo (toglie e rimette `demo/progetto`).
+- Ruolo `cassa` in `haccpStaff` (`isReader()` in firestore.rules): l'account
+  della cassa del menù legge apparecchi, pulizie, impostazioni e registri
+  per lo scontrino dello stato HACCP, non scrive e non entra nell'app. Si
+  assegna dalla console (non c'è una schermata dei ruoli).
+- Piano aggiornato dall'anagrafica (`src/core/planExport.js`, pura; UI in
+  `PlanImport.jsx` → "Esporta piano aggiornato", allegato `PrintPlan.jsx`
+  in `?print=piano`): stesso formato dell'importazione, id del piano
+  conservati, elenco delle modifiche nelle note. Se cambi lo schema del
+  piano, aggiornalo anche lì. Test: `plan-export.spec.js` (logica) e
+  l'ultimo test di `piano-haccp.spec.js` (scarica → reimporta → stampa).
 - Le impostazioni personali (tema, menu laterale) stanno in
   `haccpStaff/{uid}` (`appearance`, `navPrefs`) e si modificano in
   Impostazioni (`Settings.jsx`), non nella barra laterale.

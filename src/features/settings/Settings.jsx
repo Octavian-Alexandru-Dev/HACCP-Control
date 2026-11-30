@@ -6,12 +6,13 @@
 // Sotto, solo per gli admin, ciò che vale per tutto il locale: il manuale
 // HACCP (PlanImport.jsx) e i dati demo.
 import React, { useEffect, useState } from "react";
-import { Palette, PanelLeft, Check, Sparkles } from "lucide-react";
+import { Palette, PanelLeft, Check, Sparkles, ShieldCheck } from "lucide-react";
 import { TopBar, SecondaryButton, TYPE, SPACE } from "../../ui/shared";
 import { NavPrefsEditor } from "../../app/Navigation";
 import { useAppearance } from "../../ui/appearance";
 import { saveAppearance } from "../../staff/staffProfile";
 import { DEMO_TOOLS } from "../../app/env";
+import { useInstallMode, endInstallMode } from "../../app/installMode";
 import PlanImport from "../plan/PlanImport.jsx";
 
 import { THEMES, MODES, themeTokens } from "../../ui/themes";
@@ -77,19 +78,63 @@ function ThemeCard({ id, theme, scheme, active, onChoose }) {
   );
 }
 
-// Dati demo (solo admin): nell'ambiente di demo porta alla pagina
-// secondaria con modalità demo e generatore (DemoData.jsx); nel progetto
-// del locale spiega perché lì non c'è — letture inventate finirebbero nei
-// registri da mostrare all'ASL.
-function DemoSection({ onOpenDemo }) {
-  return (
-    <Section icon={Sparkles} title="Dati demo" hint={DEMO_TOOLS
+// Dati demo (solo admin): nell'ambiente di demo, o nel progetto del locale
+// in modalità installazione (app/installMode.js), porta alla pagina
+// secondaria con modalità demo e generatore (DemoData.jsx). In modalità
+// installazione c'è anche "Termina installazione": rimuove i dati demo e
+// rimette i registri sotto protezione. Altrimenti spiega perché il
+// generatore non c'è: letture inventate finirebbero nei registri da
+// mostrare all'ASL.
+function DemoSection({ onOpenDemo, session }) {
+  const install = useInstallMode(true);
+  const tools = DEMO_TOOLS || install;
+  const [confirming, setConfirming] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState("");
+  const [error, setError] = useState("");
+
+  const end = () => {
+    setBusy(true);
+    setError("");
+    endInstallMode(session.user.uid)
+      .then((deleted) => { setConfirming(false); setMessage(`Installazione terminata: ${deleted} ${deleted === 1 ? "voce demo rimossa" : "voci demo rimosse"}. I registri sono di nuovo protetti.`); })
+      .catch((err) => { console.error("[installazione] Termine non riuscito:", err); setError("Installazione non terminata: controlla la connessione e riprova."); })
+      .finally(() => setBusy(false));
+  };
+
+  const hint = install
+    ? "Modalità installazione attiva: puoi generare dati demo anche qui, e le voci dei registri si possono modificare e cancellare. Terminala prima di usare l'app per i controlli veri."
+    : DEMO_TOOLS
       ? "Per presentare l'app: genera temperature, pulizie e registri plausibili su un periodo a scelta, poi rimuovili in blocco."
-      : "Il generatore di dati demo esiste solo nell'ambiente di demo (emulatore o sito demo con un suo progetto Firebase). Qui i dati sono quelli veri del locale: letture inventate finirebbero nei registri da mostrare all'ASL."}
-    >
-      {DEMO_TOOLS && (
-        <SecondaryButton onClick={onOpenDemo}><Sparkles size={15} /> Apri i dati demo</SecondaryButton>
-      )}
+      : "Il generatore di dati demo esiste solo nell'ambiente di demo (emulatore o sito demo con un suo progetto Firebase). Qui i dati sono quelli veri del locale: letture inventate finirebbero nei registri da mostrare all'ASL.";
+
+  return (
+    <Section icon={Sparkles} title="Dati demo" hint={hint}>
+      <div style={{ display: "flex", flexDirection: "column", gap: SPACE.md, alignItems: "flex-start" }}>
+        {tools && <SecondaryButton onClick={onOpenDemo}><Sparkles size={15} /> Apri i dati demo</SecondaryButton>}
+        {install && !confirming && (
+          <SecondaryButton onClick={() => { setMessage(""); setConfirming(true); }} style={{ borderColor: "var(--danger)", color: "var(--danger)" }}>
+            <ShieldCheck size={15} /> Termina installazione
+          </SecondaryButton>
+        )}
+        {install && confirming && (
+          <div role="group" aria-label="Conferma termine installazione" style={{ border: "1.5px solid var(--danger)", borderRadius: 10, padding: SPACE.md, display: "flex", flexDirection: "column", gap: SPACE.sm }}>
+            <div style={{ fontSize: TYPE.body, fontWeight: 600 }}>Terminare l'installazione?</div>
+            <div style={{ fontSize: TYPE.small, color: "var(--ink-soft)" }}>
+              Tutti i dati demo vengono rimossi. Le voci dei registri non si potranno più cancellare né modificare dopo 15 minuti.
+              Per riattivarla serve la console Firebase.
+            </div>
+            <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
+              <SecondaryButton onClick={end} disabled={busy} style={{ borderColor: "var(--danger)", color: "var(--danger)" }}>
+                {busy ? "Rimozione in corso…" : "Sì, rimuovi i dati demo e termina"}
+              </SecondaryButton>
+              <SecondaryButton onClick={() => setConfirming(false)} disabled={busy}>Annulla</SecondaryButton>
+            </div>
+          </div>
+        )}
+        {message && <p role="status" style={{ fontSize: TYPE.small, margin: 0 }}>{message}</p>}
+        {error && <p role="alert" style={{ fontSize: TYPE.small, color: "var(--danger)", margin: 0 }}>{error}</p>}
+      </div>
     </Section>
   );
 }
@@ -159,7 +204,7 @@ export default function Settings({ groups, session, planDoc, focusPlan = false, 
             <h2 className="hc-display" style={{ fontSize: TYPE.heading, margin: `${SPACE.lg}px 0 0` }}>Per tutto il locale</h2>
             <p style={{ fontSize: TYPE.small, color: "var(--ink-soft)", margin: 0 }}>Solo gli amministratori le vedono; valgono per tutto il personale.</p>
             <PlanImport planDoc={planDoc} focus={focusPlan} />
-            <DemoSection onOpenDemo={onOpenDemo} />
+            <DemoSection onOpenDemo={onOpenDemo} session={session} />
           </>
         )}
       </div>
