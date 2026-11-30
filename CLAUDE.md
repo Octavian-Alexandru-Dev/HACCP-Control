@@ -146,7 +146,9 @@ Note:
   ultimi 30 giorni (oggi escluso) in cima alla Home (`MonthSummary.jsx`) e
   scontrino da 42 colonne per la stampante della cassa del menù, con
   anteprima in `?sezione=scontrino` (`ReceiptPreview.jsx`, mucca anonima in
-  `src/ui/receiptCow.js`: felice/triste/disperata). Riusa `buildSchedule`
+  `src/ui/receiptCow.js`: felice/triste/disperata; "Adesso", "Domani alle
+  11:30" o un altro giorno: `now` del resoconto spostato all'ora di
+  `config/haccpPrint` del menù, se leggibile). Riusa `buildSchedule`
   giorno per giorno; i giorni senza nessuna registrazione si contano a
   parte; "fermo" = controllo giornaliero senza voci da più di 7 giorni.
   Solo dati oggettivi, niente nome alla mucca, niente "ritardo". La cassa

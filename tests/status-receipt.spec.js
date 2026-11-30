@@ -79,6 +79,40 @@ test.describe("Stato dei registri HACCP", () => {
     await expect(page.getByRole("region", { name: "Ultimi 30 giorni" })).toBeVisible();
   });
 
+  test("anteprima di domani alle 11:30 (o di un altro giorno) con i dati di adesso", async ({ page }) => {
+    await page.goto("/?sezione=scontrino");
+    await staffLogin(page, TEST_OPERATOR);
+    const paper = page.getByTestId("receipt-paper");
+    await expect(paper).toBeVisible({ timeout: 10_000 });
+    const when = page.getByTestId("receipt-when");
+    const choice = page.getByRole("group", { name: "Scontrino di" });
+    await expect(choice.getByRole("button", { name: "Adesso" })).toHaveAttribute("aria-pressed", "true");
+    await expect(when).toContainText("Stampa ora");
+
+    const stamp = (d) => `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}/${d.getFullYear()}`;
+    const stampLine = async () => (await paper.getByTestId("receipt-line").allInnerTexts()).find((l) => /\d\d\/\d\d\/\d{4} · \d\d:\d\d/.test(l));
+
+    // Domani: l'ora è quella della stampa automatica del menù (di base 11:30).
+    const tomorrow = new Date();
+    tomorrow.setDate(tomorrow.getDate() + 1);
+    await choice.getByRole("button", { name: "Domani alle 11:30" }).click();
+    await expect(choice.getByRole("button", { name: "Domani alle 11:30" })).toHaveAttribute("aria-pressed", "true");
+    await expect(when).toContainText(`${tomorrow.getDate()}/${tomorrow.getMonth() + 1} alle 11:30`);
+    await expect.poll(stampLine).toContain(`${stamp(tomorrow)} · 11:30`);
+    await expect(paper.getByTestId("receipt-cow")).toBeVisible();
+
+    // Un altro giorno, dal calendario.
+    const later = new Date();
+    later.setDate(later.getDate() + 3);
+    const iso = `${later.getFullYear()}-${String(later.getMonth() + 1).padStart(2, "0")}-${String(later.getDate()).padStart(2, "0")}`;
+    await choice.getByLabel("Altro giorno").fill(iso);
+    await expect.poll(stampLine).toContain(`${stamp(later)} · 11:30`);
+    await expect(choice.getByRole("button", { name: "Domani alle 11:30" })).toHaveAttribute("aria-pressed", "false");
+
+    await choice.getByRole("button", { name: "Adesso" }).click();
+    await expect.poll(stampLine).toContain(stamp(new Date()));
+  });
+
   test("telefono: resoconto e scontrino senza scorrimento laterale", async ({ page }) => {
     await page.setViewportSize({ width: 393, height: 851 });
     await page.goto("/");
