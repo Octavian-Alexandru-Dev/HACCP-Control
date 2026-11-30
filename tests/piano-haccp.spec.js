@@ -16,7 +16,7 @@ const TASK = `Pulizia piano ${RUN_ID}`;
 const SUPPLIER = `Fornitore piano ${RUN_ID}`;
 const CUSTOM_ID = `forno-${RUN_ID}`;
 const PRODUCT = `Pane test ${RUN_ID}`;
-const ALL_BUILTIN = ["cotture", "abbattimento", "decongelamento", "olio", "accettazione", "manutenzione", "infestanti", "nonconformita", "formazione", "rifiuti"];
+const ALL_BUILTIN = ["inizio-lavoro", "cotture", "abbattimento", "decongelamento", "olio", "accettazione", "manutenzione", "infestanti", "nonconformita", "formazione", "rifiuti"];
 
 const PLAN = {
   schemaVersion: "1.0",
@@ -62,6 +62,8 @@ test.describe("Piano HACCP da manuale", () => {
     await staffLogin(page, TEST_ADMIN);
     const region = page.getByRole("region", { name: "Piano HACCP" });
     await expect(region).toBeVisible({ timeout: 10_000 });
+    // Si importa solo il piano vero del locale: niente scorciatoia "piano di esempio".
+    await expect(region.getByRole("button", { name: /piano di esempio/i })).toHaveCount(0);
 
     await uploadPlan(page, "{ non è json");
     await expect(region.getByRole("alert")).toContainText(/JSON non valido/i);

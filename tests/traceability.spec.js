@@ -1,7 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { staffLogin } from "./helpers/staffLogin";
 import { TEST_OPERATOR, SUPPLIER_CASEIFICIO, LOT_MOZZARELLA, LOT_MACINATO, RECIPE_RAGU } from "./test-env";
-import { deleteTestRegisterEntriesByProduct, deleteTestLotsByProduct, deleteTestLotsByProductAnd, deleteTestRecallEntriesByProduct } from "./firestore-cleanup";
+import { deleteTestRegisterEntriesByProduct, deleteTestLotsByProduct, deleteTestLotsByProductAnd, deleteTestRecallEntriesByProduct, countLotsByProduct } from "./firestore-cleanup";
 import { recallChain, recallNonConformity } from "../src/core/lotLogic.js";
 
 const RUN_ID = Math.floor(Math.random() * 100000);
@@ -140,6 +140,8 @@ test.describe("Accettazione merce, lotti e tracciabilità", () => {
     await receive(page, { product: RECALLED, lot: RECALLED_LOT });
     await page.getByRole("button", { name: /^registra$/i }).click();
     await expect(page.getByTestId("register-entry").filter({ hasText: RECALLED })).toContainText("Conforme", { timeout: 10_000 });
+    // Il lotto è scritto senza attesa (offline-first): prima di ricaricare la pagina deve essere sul server.
+    await expect.poll(() => countLotsByProduct(RECALLED), { timeout: 15_000 }).toBe(1);
 
     await page.goto("/?sezione=lotti");
     await page.getByLabel("Cerca lotto").fill(RECALLED_LOT);

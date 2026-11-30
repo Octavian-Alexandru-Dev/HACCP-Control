@@ -27,6 +27,7 @@ import { registerIcon } from "../ui/icons";
 import { subscribeModules, isModuleEnabled } from "../features/settings/settings";
 import { usePlanDoc, planCustomRegisters } from "../features/plan/plan";
 import { MOMENT_TO_SLOT } from "../core/schedule";
+import { DEMO_TOOLS } from "./env";
 import SyncBanner from "./SyncBanner.jsx";
 import { applyAppearance } from "../ui/appearance";
 
@@ -46,6 +47,7 @@ const Label = lazy(() => import("../features/traceability/Label.jsx"));
 const PlanView = lazy(() => import("../features/plan/PlanView.jsx"));
 const Products = lazy(() => import("../features/catalog/Products.jsx"));
 const Settings = lazy(() => import("../features/settings/Settings.jsx"));
+const DemoData = lazy(() => import("../features/demo/DemoData.jsx"));
 
 function AppShell() {
   const session = useStaffSession();
@@ -163,7 +165,10 @@ function AppShell() {
           case "articoli": return canAdmin ? <Products onBack={onBack} /> : dashboard;
           case "report": return canAdmin ? <Report onBack={onBack} planDoc={planDoc} /> : dashboard;
           case "profilo": return <Profile onBack={onBack} />;
-          case "impostazioni": return <Settings groups={groups} session={session} onBack={onBack} />;
+          case "impostazioni": return <Settings groups={groups} session={session} onBack={onBack} onOpenDemo={() => go("demo")} />;
+          // Dati demo: pagina secondaria di Impostazioni, solo admin e solo
+          // in ambiente di demo (env.js). Altrove l'URL porta alla home.
+          case "demo": return canAdmin && DEMO_TOOLS ? <DemoData onBack={() => go("impostazioni")} /> : dashboard;
           default: return dashboard;
         }
       })()}

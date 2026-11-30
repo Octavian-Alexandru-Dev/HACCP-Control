@@ -3,15 +3,14 @@
 // delle voci e voci nascoste, Navigation.jsx). Valgono per l'account di
 // chi le cambia: ognuno sistema la propria app senza toccare quella degli
 // altri. Ogni scelta si applica e si salva subito, senza pulsante "Salva".
-import React, { useEffect, useState, lazy, Suspense } from "react";
+import React, { useEffect, useState } from "react";
 import { Palette, PanelLeft, Check, Sparkles } from "lucide-react";
-import { TopBar, TYPE, SPACE } from "../../ui/shared";
+import { TopBar, SecondaryButton, TYPE, SPACE } from "../../ui/shared";
 import { NavPrefsEditor } from "../../app/Navigation";
 import { useAppearance } from "../../ui/appearance";
-import { saveAppearance, saveDemoMode } from "../../staff/staffProfile";
+import { saveAppearance } from "../../staff/staffProfile";
 import { DEMO_TOOLS } from "../../app/env";
 
-const DemoData = lazy(() => import("../demo/DemoData.jsx"));
 import { THEMES, MODES, themeTokens } from "../../ui/themes";
 
 function usePrefersDark() {
@@ -75,40 +74,24 @@ function ThemeCard({ id, theme, scheme, active, onChoose }) {
   );
 }
 
-// Modalità demo (solo admin, solo ambiente di demo): finché è attiva si
-// possono modificare e cancellare tutte le voci, e compaiono gli strumenti
-// per generare e ripulire i dati demo. Fuori dalla demo le voci si
-// correggono solo dall'autore entro 15 minuti (firestore.rules).
-function DemoModeSection({ session }) {
-  const [on, setOn] = useState(session.demoMode);
-  const [error, setError] = useState("");
-  useEffect(() => { setOn(session.demoMode); }, [session.demoMode]);
-  const toggle = (next) => {
-    setOn(next);
-    setError("");
-    saveDemoMode(session.user.uid, next).catch((err) => {
-      console.error("[impostazioni] Modalità demo non salvata:", err);
-      setOn(!next);
-      setError("Modalità demo non cambiata. Riprova.");
-    });
-  };
+// Dati demo (solo admin): nell'ambiente di demo porta alla pagina
+// secondaria con modalità demo e generatore (DemoData.jsx); nel progetto
+// del locale spiega perché lì non c'è — letture inventate finirebbero nei
+// registri da mostrare all'ASL.
+function DemoSection({ onOpenDemo }) {
   return (
-    <Section icon={Sparkles} title="Modalità demo" hint="Solo nell'ambiente di demo, mai nel progetto del locale. Attiva: puoi modificare e cancellare qualsiasi voce dei registri e generare dati di prova. Spenta: le voci si correggono solo da chi le ha registrate, entro 15 minuti.">
-      <label style={{ display: "flex", alignItems: "center", gap: SPACE.sm, fontSize: TYPE.body, cursor: "pointer", minHeight: 44 }}>
-        <input type="checkbox" role="switch" checked={on} onChange={(e) => toggle(e.target.checked)} style={{ width: 22, height: 22 }} />
-        Modalità demo attiva
-      </label>
-      {error && <p role="alert" style={{ fontSize: TYPE.small, color: "var(--danger)", margin: `${SPACE.sm}px 0 0` }}>{error}</p>}
-      {on && (
-        <div style={{ marginTop: SPACE.lg }}>
-          <Suspense fallback={null}><DemoData embedded /></Suspense>
-        </div>
+    <Section icon={Sparkles} title="Dati demo" hint={DEMO_TOOLS
+      ? "Per presentare l'app: genera temperature, pulizie e registri plausibili su un periodo a scelta, poi rimuovili in blocco."
+      : "Il generatore di dati demo esiste solo nell'ambiente di demo (emulatore o sito demo con un suo progetto Firebase). Qui i dati sono quelli veri del locale: letture inventate finirebbero nei registri da mostrare all'ASL."}
+    >
+      {DEMO_TOOLS && (
+        <SecondaryButton onClick={onOpenDemo}><Sparkles size={15} /> Apri i dati demo</SecondaryButton>
       )}
     </Section>
   );
 }
 
-export default function Settings({ groups, session, onBack }) {
+export default function Settings({ groups, session, onBack, onOpenDemo }) {
   const appearance = useAppearance();
   const prefersDark = usePrefersDark();
   const [error, setError] = useState("");
@@ -168,7 +151,7 @@ export default function Settings({ groups, session, onBack }) {
           <NavPrefsEditor groups={groups} session={session} />
         </Section>
 
-        {DEMO_TOOLS && session.role === "admin" && <DemoModeSection session={session} />}
+        {session.role === "admin" && <DemoSection onOpenDemo={onOpenDemo} />}
       </div>
     </div>
   );

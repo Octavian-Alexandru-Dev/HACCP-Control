@@ -12,7 +12,7 @@ manuale.pdf ──► agente + prompt qui sotto ──► piano.json ──► A
 
 - Schema formale (JSON Schema 2020-12): [`piano-haccp.schema.json`](./piano-haccp.schema.json)
 - Esempio completo: [`esempio-piano-haccp.json`](./esempio-piano-haccp.json)
-  (si carica anche dall'app con "Usa il piano di esempio")
+  (riferimento per l'agente; l'app importa solo il piano vero del locale)
 
 ## Se hai il manuale in Markdown o in PDF
 

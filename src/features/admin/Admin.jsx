@@ -4,7 +4,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import LogoPanel from "../settings/LogoPanel.jsx";
 import { normalize } from "../../core/lotLogic.js";
-import { Plus, Trash2, Snowflake, Pencil, X, Check, SprayCan, Truck, Download, Upload, BookText, FileJson, AlertTriangle } from "lucide-react";
+import { Plus, Trash2, Snowflake, Pencil, X, Check, SprayCan, Truck, Download, Upload, BookText, AlertTriangle } from "lucide-react";
 import {
   TopBar, Field, TextInput, Select, PrimaryButton, SecondaryButton, IconButton, EmptyState, ErrorLine, TYPE, SPACE,
 } from "../../ui/shared";
@@ -20,7 +20,6 @@ import { subscribeModules, setModuleEnabled, isModuleEnabled } from "../settings
 import { REGISTERS, PLANS } from "../../core/registers";
 import { buildBackup, downloadJson } from "../settings/backup";
 import { parsePlanText, previewPlanImport, importPlan, removePlan } from "../plan/plan";
-import examplePlan from "../../../docs/esempio-piano-haccp.json";
 import { useStaffSession } from "../../staff/staff-shared";
 
 function ZoneRow({ zone, equipmentCount, onRename, onDelete }) {
@@ -577,7 +576,6 @@ function PlanPanel({ planDoc, focus }) {
       <input ref={fileRef} type="file" accept="application/json,.json" onChange={onFile} style={{ display: "none" }} aria-label="File del piano HACCP" />
       <div style={{ display: "flex", gap: SPACE.sm, flexWrap: "wrap" }}>
         <PrimaryButton onClick={() => fileRef.current?.click()} disabled={busy}><Upload size={15} /> Scegli file del piano</PrimaryButton>
-        <SecondaryButton onClick={() => load(examplePlan, "esempio-piano-haccp.json", [])} disabled={busy}><FileJson size={15} /> Usa il piano di esempio</SecondaryButton>
         {planDoc?.plan && <SecondaryButton onClick={remove} disabled={busy}><Trash2 size={15} /> Rimuovi piano</SecondaryButton>}
       </div>
 

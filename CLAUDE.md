@@ -85,6 +85,12 @@ Note:
   stato locale ottimistico, altrimenti la spunta "non cambia" finché il
   server non risponde (e Playwright `check()` fallisce).
 - `demo-data.spec.js` è seriale: la pulizia rimuove TUTTI i dati demo.
+- Dati demo: pagina secondaria di Impostazioni (`?sezione=demo`, solo admin
+  e solo con `DEMO_TOOLS`); nel progetto del locale Impostazioni mostra solo
+  la spiegazione. Genera temperature, pulizie e registri a modulo
+  (`demoValues.js`: valori passati dalla stessa regola `check` dell'app, al
+  ritmo dei `controls` del piano). Il piano di esempio non si carica più
+  dall'app: resta in `docs/` come riferimento per l'agente.
 - Le query per data usano `recordedAt` (ora di rilevazione, valida
   offline); `createdAt` (serverTimestamp) è solo la prova di ricezione.
   Una query su un serverTimestamp non ancora confermato esclude la voce

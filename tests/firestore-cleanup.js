@@ -57,6 +57,22 @@ export async function deleteTestRecallEntriesByProduct(product) {
 // per source (senza vincolare a un RUN_ID) è sicuro anche in parallelo.
 export const deleteDemoTemperatureLogs = () => deleteWhere("temperatureLogs", "source", "demo");
 export const deleteDemoCleaningLogs = () => deleteWhere("cleaningLogs", "source", "demo");
+// Lotti di un prodotto arrivati al server (le scritture dell'app non sono
+// attese: prima di cambiare pagina si aspetta che il lotto ci sia).
+export async function countLotsByProduct(product) {
+  await ensureSignedIn();
+  const snap = await getDocs(query(collection(db, "lots"), where("product", "==", product)));
+  return snap.size;
+}
+export const deleteDemoRegisterEntries = () => deleteWhere("registerEntries", "source", "demo");
+
+// Voci demo dei registri a modulo, per tipo: { conformi, nonConformi }.
+export async function demoRegisterEntriesByType(type) {
+  await ensureSignedIn();
+  const snap = await getDocs(query(collection(db, "registerEntries"), where("source", "==", "demo"), where("registerType", "==", type)));
+  const docs = snap.docs.map((d) => d.data());
+  return { total: docs.length, nonConforming: docs.filter((d) => d.nonConforming).length };
+}
 
 // Giorni (AAAA-MM-GG, ora locale) in cui una mansione risulta fatta negli
 // ultimi `days` giorni, oggi escluso. Usato da demo-data.spec.js.

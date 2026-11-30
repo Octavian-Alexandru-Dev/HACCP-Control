@@ -22,6 +22,10 @@ test.describe("Build di produzione", () => {
     await page.goto(`${PROD}/?sezione=impostazioni`);
     await expect(page.getByRole("region", { name: "Aspetto" })).toBeVisible({ timeout: 15_000 });
     await expect(page.getByRole("region", { name: "Modalità demo" })).toHaveCount(0);
+    // La sezione c'è, ma spiega solo perché qui il generatore non esiste.
+    const demo = page.getByRole("region", { name: "Dati demo" });
+    await expect(demo).toContainText(/solo nell'ambiente di demo/i);
+    await expect(demo.getByRole("button")).toHaveCount(0);
   });
 
   test("l'app si riapre senza connessione (service worker) e lo dice", async ({ page, context }) => {

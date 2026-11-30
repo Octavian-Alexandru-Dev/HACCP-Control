@@ -1,5 +1,5 @@
-// Generatore di dati demo per il registro temperature e il piano di
-// pulizia: letture e completamenti casuali ma plausibili (temperature
+// Generatore di dati demo per il registro temperature, il piano di
+// pulizia e i registri a modulo (valori in demoValues.js): letture e completamenti casuali ma plausibili (temperature
 // sempre dentro il range di ogni apparecchio, addensate verso il centro;
 // pulizie distribuite secondo la frequenza di ogni mansione), per popolare
 // l'app in un ambiente di demo da presentare al cliente.
@@ -21,6 +21,9 @@ import {
 } from "../temperature/temperatureLogs";
 import { cleaningLogsRef, fetchCleaningLogsInRange } from "../cleaning/cleaningLogs";
 import { columnForLog } from "../../core/temperatureGrid.js";
+import { registerEntriesRef, fetchEntriesInRange } from "../registers/registerEntries";
+import { buildRegisterEntry } from "../../core/records.js";
+import { demoEntry, demoRate, demoSchedule } from "./demoValues.js";
 
 export const DEMO_SOURCE = "demo";
 
@@ -56,9 +59,9 @@ function roundToOneDecimal(n) {
 // DENTRO il range dell'apparecchio (estremi compresi), salvo che si chieda
 // esplicitamente qualche fuori range per mostrare le azioni correttive.
 const OUT_OF_RANGE_CHANCE = 0.08;
-export function randomTemperatureValue(equipment, { includeOutOfRange = false } = {}) {
+export function randomTemperatureValue(equipment, { includeOutOfRange = false, chance = OUT_OF_RANGE_CHANCE } = {}) {
   const { tMin, tMax } = equipment;
-  if (includeOutOfRange && Math.random() < OUT_OF_RANGE_CHANCE) {
+  if (includeOutOfRange && Math.random() < chance) {
     const deviation = 0.3 + Math.random() * 1.7;
     return roundToOneDecimal(Math.random() < 0.5 ? tMin - deviation : tMax + deviation);
   }
@@ -137,7 +140,13 @@ async function commitInChunks(ops) {
   }
 }
 
+// Periodo: un numero di giorni fino a oggi, oppure { from, to } (date,
+// "dal… al…" scelto a mano). Mai oltre oggi: niente voci nel futuro.
 function dateRangeForDays(days) {
+  if (days && typeof days === "object") {
+    const to = days.to > new Date() ? new Date() : days.to;
+    return { from: startOfDay(days.from), to: endOfDay(to) };
+  }
   const to = new Date();
   const from = new Date();
   from.setDate(from.getDate() - (days - 1));
@@ -149,7 +158,7 @@ function dateRangeForDays(days) {
 // così la scheda è completa. Non riempie mai una casella che ha già una
 // lettura (demo o reale, anche con le fasce di prima), e non genera letture
 // nel futuro (la fascia delle 21 di oggi non esiste ancora alle 15:00).
-export async function generateDemoTemperatureLogs({ equipmentList, days, userId, userName, includeOutOfRange = false }) {
+export async function generateDemoTemperatureLogs({ equipmentList, days, userId, userName, includeOutOfRange = false, outOfRangeChance }) {
   const { from, to } = dateRangeForDays(days);
   const existing = await fetchLogsInRange({ from, to });
   const existingKeys = new Set(
@@ -169,7 +178,7 @@ export async function generateDemoTemperatureLogs({ equipmentList, days, userId,
         if (existingKeys.has(key)) { skipped += 1; continue; }
         const createdAt = randomTimeNear(day, slot.hour);
         if (createdAt > now) continue;
-        const value = randomTemperatureValue(equipment, { includeOutOfRange });
+        const value = randomTemperatureValue(equipment, { includeOutOfRange, chance: outOfRangeChance });
         const outOfRange = isOutOfRange(value, equipment);
         existingKeys.add(key);
         ops.push({
@@ -257,18 +266,60 @@ function makeCleaningOp(task, createdAt, userId, userName) {
   };
 }
 
-// Rimuove tutte le voci demo (qualunque data), sia dal registro temperature
-// che dal piano di pulizia — l'opposto delle due funzioni sopra, per non
+// Voci demo dei registri a modulo (check-list, cotture, abbattimento…, e
+// quelli del manuale): per ogni registro scelto, al ritmo del calendario
+// del piano (o a quello predefinito), con la regola di conformità
+// dell'app. `anomalyChance`: quota di voci non conformi. Un giorno (o una
+// settimana/mese, per i registri meno frequenti) che ha già voci di quel
+// registro non viene toccato, così rigenerare non duplica.
+export async function generateDemoRegisterEntries({
+  registers, days, limits, planControls = [], anomalyChance = 0, equipmentNames = [], userId, userName,
+}) {
+  const { from, to } = dateRangeForDays(days);
+  const ids = registers.map((r) => r.id);
+  const existing = await fetchEntriesInRange({ from, to, registerTypes: ids });
+  const allDays = listDays(from, to);
+  const ops = [];
+  const byRegister = {};
+  for (const register of registers) {
+    const rate = demoRate(register.id, planControls);
+    const keyFn = rate.perWeek ? weekKey : rate.perMonth ? monthKey : dayKey;
+    const taken = new Set(existing
+      .filter((e) => e.registerType === register.id)
+      .map((e) => keyFn(toDate(e.recordedAt || e.createdAt) || new Date(0))));
+    let count = 0;
+    for (const at of demoSchedule(rate, allDays)) {
+      if (taken.has(keyFn(at))) continue;
+      const nonConforming = Math.random() < anomalyChance;
+      const { values, reasons, correctiveNote } = demoEntry(register, { limits, nonConforming, at, equipmentNames });
+      ops.push({
+        type: "set",
+        ref: doc(registerEntriesRef()),
+        data: {
+          ...buildRegisterEntry({ registerType: register.id, values, reasons, correctiveNote, userId, userName }),
+          source: DEMO_SOURCE,
+          recordedAt: Timestamp.fromDate(at),
+          createdAt: Timestamp.fromDate(at),
+        },
+      });
+      count += 1;
+    }
+    byRegister[register.id] = count;
+  }
+  await commitInChunks(ops);
+  return { created: ops.length, byRegister };
+}
+
+// Rimuove tutte le voci demo (qualunque data): registro temperature, piano
+// di pulizia e registri a modulo — l'opposto delle funzioni sopra, per non
 // lasciare dati fittizi accumulati oltre la demo/il test che li ha creati.
 export async function deleteAllDemoData() {
-  const [tempSnap, cleanSnap] = await Promise.all([
+  const snaps = await Promise.all([
     getDocs(query(temperatureLogsRef(), where("source", "==", DEMO_SOURCE))),
     getDocs(query(cleaningLogsRef(), where("source", "==", DEMO_SOURCE))),
+    getDocs(query(registerEntriesRef(), where("source", "==", DEMO_SOURCE))),
   ]);
-  const ops = [
-    ...tempSnap.docs.map((d) => ({ type: "delete", ref: d.ref })),
-    ...cleanSnap.docs.map((d) => ({ type: "delete", ref: d.ref })),
-  ];
+  const ops = snaps.flatMap((snap) => snap.docs.map((d) => ({ type: "delete", ref: d.ref })));
   await commitInChunks(ops);
   return { deleted: ops.length };
 }
